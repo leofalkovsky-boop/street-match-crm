@@ -45,7 +45,7 @@ describe("AI assistant (demo mode)", () => {
     expect(msgs.some((m) => m.author === "system" && /Handed to Leo/.test(m.body))).toBe(true);
   });
 
-  it("hands a showing request straight to Leo and stops replying", async () => {
+  it("hands a showing request straight to Leo and only acknowledges after that", async () => {
     const { conversationId } = await createLead({ name: "Priya", email: "p@example.com", source: "Website lead", consent: false });
     await receive(conversationId!, "Can we see the house on Saturday?");
     const conv = (await getStore().get("conversations", conversationId!))!;
@@ -55,7 +55,10 @@ describe("AI assistant (demo mode)", () => {
     const before = (await thread(conversationId!)).length;
     await receive(conversationId!, "Hello?");
     const after = await thread(conversationId!);
-    expect(after.length).toBe(before + 1); // the lead's message is logged, no AI reply
+    // The lead's message is logged and Ava only acknowledges; she doesn't resume qualifying.
+    expect(after.length).toBe(before + 2);
+    expect(after.at(-1)!.model).toBe("waiting");
+    expect((await getStore().get("conversations", conversationId!))!.aiStatus).toBe("handed_off");
   });
 
   it("honours STOP immediately and blocks later messages", async () => {
@@ -109,5 +112,50 @@ describe("Street Match job", () => {
     expect(first.length).toBeGreaterThan(0);
     const second = await runStreetMatch(5);
     expect(second).toHaveLength(0);
+  });
+});
+
+describe("fixes from Leo's test chat", () => {
+  it("treats 'can I view a few homes?' as a showing request", async () => {
+    const { conversationId } = await createLead({ name: "Leo", email: "l@example.com", source: "x", consent: false });
+    await receive(conversationId!, "hi can I view a few homes?");
+    expect((await getStore().get("conversations", conversationId!))!.handoffReason).toBe("Wants a showing");
+  });
+
+  it("keeps qualifying when someone mentions needing a mortgage, and tells Leo", async () => {
+    const { contact, conversationId } = await createLead({ name: "Leo", email: "l2@example.com", source: "x", consent: false });
+    await receive(conversationId!, "both");
+    await receive(conversationId!, "also need a mortgage");
+    const conv = (await getStore().get("conversations", conversationId!))!;
+    expect(conv.aiStatus).toBe("active");
+    const c = (await getStore().get("contacts", contact.id))!;
+    expect(c.qualification.needsMortgage).toBe("yes");
+    expect(c.qualification.timeline).toBeUndefined(); // not saved as a timeline
+    const last = (await thread(conversationId!)).at(-1)!;
+    expect(last.body).toMatch(/licensed mortgage broker/);
+    expect(last.body).toMatch(/when are you hoping/);
+    await receive(conversationId!, "can you help with mortgage?");
+    expect((await getStore().get("conversations", conversationId!))!.aiStatus).toBe("active");
+  });
+
+  it("never goes silent after handing off: acknowledges each new message", async () => {
+    const { conversationId } = await createLead({ name: "Leo", email: "l3@example.com", source: "x", consent: false });
+    await receive(conversationId!, "What rates are you seeing?");
+    expect((await getStore().get("conversations", conversationId!))!.aiStatus).toBe("handed_off");
+    await receive(conversationId!, "springwater to buy and sell");
+    await receive(conversationId!, "still there?");
+    const msgs = await thread(conversationId!);
+    const last = msgs.at(-1)!;
+    expect(last.direction).toBe("out");
+    expect(last.body).toMatch(/still here/i);
+    // Only one reminder to Leo within 10 minutes (plus the original handoff note).
+    expect(msgs.filter((m) => m.author === "system").length).toBe(1);
+  });
+
+  it("stays quiet when Leo has taken over himself", async () => {
+    const { conversationId } = await createLead({ name: "Leo", email: "l4@example.com", source: "x", consent: false });
+    await getStore().update("conversations", conversationId!, { aiStatus: "paused" });
+    await receive(conversationId!, "hello?");
+    expect((await thread(conversationId!)).at(-1)!.direction).toBe("in");
   });
 });

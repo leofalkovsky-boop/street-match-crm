@@ -1,4 +1,4 @@
-import { scoreFromTimeline } from "./rules";
+import { looksLikeTimeline, scoreFromTimeline } from "./rules";
 import type { Contact, Conversation, Qualification, Settings } from "@/lib/types";
 import type { TurnResult } from "./engine";
 
@@ -19,7 +19,7 @@ const QUESTIONS: Record<string, (s: Settings, q: Qualification) => string> = {
 
 function nextField(q: Qualification): Field | null {
   const order: Field[] = ["timeline", "areas", "priceRange"];
-  if (q.intent !== "sell") order.push("preApproved");
+  if (q.intent !== "sell" && !q.needsMortgage) order.push("preApproved");
   if (q.intent === "buy") order.push("homeToSell");
   order.push("bestContact");
   return order.find((f) => !q[f]) ?? null;
@@ -47,13 +47,20 @@ function parse(field: string, text: string): Partial<Qualification> {
 /** Scripted replies used when no Anthropic API key is set, so the CRM can be tried for free. */
 export function demoReply(s: Settings, contact: Contact, conv: Conversation, text: string): TurnResult {
   const asked = conv.lastAsked ?? "intent";
-  const profile = parse(asked, text);
+  // An answer that doesn't fit the question (e.g. "also need a mortgage" when asked about timing) isn't saved.
+  const fits = asked !== "timeline" || looksLikeTimeline(text);
+  const profile = fits ? parse(asked, text) : {};
   const q: Qualification = { ...contact.qualification, ...profile };
   const result: TurnResult = { reply: "", profile, model: "demo", tools: ["update_lead_profile"] };
 
   if (asked === "intent" && !q.intent) {
-    result.reply = "No problem! Are you thinking about buying a home, selling one, or both?";
+    result.reply = "Happy to help! To point you in the right direction, are you thinking about buying a home, selling one, or both?";
     result.lastAsked = "intent";
+    return result;
+  }
+  if (!fits) {
+    result.reply = "Got it! And roughly when are you hoping to make a move: in the next few months, later this year, or further out?";
+    result.lastAsked = "timeline";
     return result;
   }
   if (q.timeline) {

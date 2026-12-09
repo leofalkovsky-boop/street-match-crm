@@ -13,6 +13,7 @@ export interface Qualification {
   preApproved?: "yes" | "no" | "in progress";
   homeToSell?: "yes" | "no";
   bestContact?: string;
+  needsMortgage?: "yes";
 }
 
 export interface Contact {

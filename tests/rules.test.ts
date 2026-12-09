@@ -17,7 +17,7 @@ describe("handoff triggers", () => {
     expect(handoffReason("Can we see the house on Saturday?")).toBe("Wants a showing");
     expect(handoffReason("What's my home worth?")).toBe("Wants a valuation or to list");
     expect(handoffReason("What rates are you seeing?")).toBe("Mortgage or financing question");
-    expect(handoffReason("Do I need a pre-approval first?")).toBe("Mortgage or financing question");
+    expect(handoffReason("How much can we afford?")).toBe("Mortgage or financing question");
     expect(handoffReason("Can you call me tomorrow?")).toBe("Asked for Leo or a call");
     expect(handoffReason("I'm a realtor with a buyer")).toBe("Another agent or lender");
   });

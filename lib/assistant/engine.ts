@@ -4,14 +4,19 @@ import { getStore } from "@/lib/db";
 import { newId, nowIso } from "@/lib/db/store";
 import { alertLeo, deliver } from "@/lib/channels";
 import { openingMessage, systemPrompt } from "./prompt";
-import { draftProblem, fitSms, handoffReason, isOptOut, quietHoursDelay, scoreFromTimeline } from "./rules";
+import { draftProblem, fitSms, handoffReason, isOptOut, notifyReason, quietHoursDelay, scoreFromTimeline } from "./rules";
 import { demoReply } from "./demo";
 import type { Channel, Contact, Conversation, LeadScore, Message, Qualification, Settings } from "@/lib/types";
 
 export const CHAT_MODEL = process.env.ASSISTANT_MODEL || "claude-sonnet-5-5";
 
-const HOLDING = (s: Settings) =>
-  `Great question. I've passed this to ${s.agentName.split(" ")[0]} and he'll reach out to you personally, shortly.`;
+const HOLDING = (s: Settings, reason?: string) => {
+  const first = s.agentName.split(" ")[0];
+  if (reason === "Wants a showing") return `${first} would be happy to show you some homes! I've passed this to him and he'll reach out personally, shortly, to set up a time.`;
+  if (reason === "Wants a valuation or to list") return `${first} would be glad to put together a value for your home. I've passed this to him and he'll be in touch personally, shortly.`;
+  if (reason === "Asked for Leo or a call") return `Of course! I've let ${first} know and he'll call you personally, shortly.`;
+  return `Good question. I've passed this to ${first} and he'll reach out to you personally, shortly.`;
+};
 
 /* ------------------------------------------------------------------ */
 /* Sending                                                             */
@@ -163,18 +168,34 @@ async function respond(conversationId: string, text: string): Promise<Message | 
     return send(conv, contact, `You're unsubscribed and won't get more messages from ${s.agentName}'s office. Reply START anytime to reconnect.`, "system");
   }
 
-  if (!s.assistantEnabled || conv.aiStatus !== "active" || contact.unsubscribedAt) return null;
+  if (!s.assistantEnabled || contact.unsubscribedAt) return null;
+
+  // Handed to Leo but he hasn't picked it up yet: never leave the lead talking to silence.
+  // Acknowledge, pass the new message to Leo, and don't qualify further. (If Leo took over, stay quiet.)
+  if (conv.aiStatus === "handed_off") return acknowledgeWhileWaiting(conv, contact, text, s);
+  if (conv.aiStatus !== "active") return null;
 
   // 2. Code-level handoff triggers.
   const reason = handoffReason(text);
   if (reason) {
     if (/showing|valuation|offer/i.test(reason)) contact = await store.update("contacts", contact.id, { score: "hot" });
-    const msg = await send(conv, contact, HOLDING(s), "ai", { model: "rule", toolsUsed: ["handoff_to_leo"] });
+    const msg = await send(conv, contact, HOLDING(s, reason), "ai", { model: "rule", toolsUsed: ["handoff_to_leo"] });
     await handOff(conv, contact, reason);
     return msg;
   }
 
-  // 3. Ask the model (or the demo script).
+  // 3. Topics Leo should hear about without stopping the conversation (e.g. needs a mortgage).
+  const note = notifyReason(text);
+  let notice: string | undefined;
+  if (note === "Needs a mortgage" && contact.qualification?.needsMortgage) {
+    notice = `Absolutely, ${s.agentName.split(" ")[0]} will take care of the mortgage side too.`;
+  } else if (note === "Needs a mortgage") {
+    contact = await store.update("contacts", contact.id, { qualification: { ...contact.qualification, needsMortgage: "yes" } });
+    notice = `Yes, ${s.agentName.split(" ")[0]} can help with that! He's also a licensed mortgage broker, so he can look after your home search and your mortgage together. I've let him know.`;
+    await alertLeo(s, `💰 ${contact.name || "A lead"} also needs a mortgage. ${contact.phone ?? contact.email ?? ""} ${process.env.APP_URL ? `${process.env.APP_URL}/inbox/${conv.id}` : ""}`.trim());
+  }
+
+  // 4. Ask the model (or the demo script).
   const history = (await store.list("messages", { conversationId: conv.id }))
     .filter((m) => m.author !== "system" && m.status !== "blocked")
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -193,8 +214,9 @@ async function respond(conversationId: string, text: string): Promise<Message | 
   if (out.lastAsked !== undefined) conv = await store.update("conversations", conv.id, { lastAsked: out.lastAsked });
 
   if (out.optOut) return respond(conv.id, "STOP");
+  if (notice && out.model === "demo") out.reply = `${notice} ${out.reply}`;
 
-  // 4. Check the draft before sending.
+  // 5. Check the draft before sending.
   const problem = draftProblem(out.reply);
   if (problem) {
     const msg = await send(conv, contact, HOLDING(s), "ai", { model: out.model, toolsUsed: out.tools, statusNote: `Draft held back: ${problem}` });
@@ -204,6 +226,42 @@ async function respond(conversationId: string, text: string): Promise<Message | 
 
   const msg = await send(conv, contact, out.reply, "ai", { model: out.model, toolsUsed: out.tools });
   if (out.handoff) await handOff(conv, contact, out.handoff.reason, out.handoff.summary);
+  return msg;
+}
+
+const WAITING_REPLIES = (s: Settings) => {
+  const first = s.agentName.split(" ")[0];
+  return [
+    `Thanks! I've added that to your file for ${first}. He'll be in touch personally, shortly.`,
+    `Got it, I've passed that along to ${first} too. Anything else you'd like him to know before he reaches out?`,
+    `I'm still here! ${first} has all your messages and will reach out as soon as he's free.`,
+  ];
+};
+
+async function acknowledgeWhileWaiting(conv: Conversation, contact: Contact, text: string, s: Settings) {
+  const store = getStore();
+  const msgs = (await store.list("messages", { conversationId: conv.id })).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const acks = msgs.filter((m) => m.model === "waiting");
+  const checkingIn = /\b(still there|anyone there|hello|you there|are you there)\b|^\s*\?+\s*$/i.test(text);
+  const reply = WAITING_REPLIES(s)[checkingIn ? 2 : acks.length % 2];
+  const msg = await send(conv, contact, reply, "ai", { model: "waiting" });
+
+  // Pass the new message on, but don't ping Leo more than once every 10 minutes per conversation.
+  const lastAlert = msgs.filter((m) => m.author === "system").at(-1);
+  if (!lastAlert || Date.now() - new Date(lastAlert.createdAt).getTime() > 10 * 60_000) {
+    const r = await alertLeo(s, `${contact.name || "A lead"} is waiting for you and wrote: "${text.slice(0, 160)}" ${process.env.APP_URL ? `${process.env.APP_URL}/inbox/${conv.id}` : ""}`.trim());
+    await store.insert("messages", {
+      id: newId(),
+      conversationId: conv.id,
+      direction: "out",
+      author: "system",
+      channel: conv.channel,
+      body: `Reminded ${s.agentName}: lead is waiting`,
+      status: r.status,
+      statusNote: r.note,
+      createdAt: nowIso(),
+    });
+  }
   return msg;
 }
 
