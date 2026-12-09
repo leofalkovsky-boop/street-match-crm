@@ -1,0 +1,81 @@
+import "server-only";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { DEFAULT_SETTINGS, type Settings } from "@/lib/types";
+import type { CollectionName, Collections, Store } from "./store";
+
+const snake = (s: string) => s.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase());
+const camel = (s: string) => s.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+
+function toRow(obj: object): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  // A key that's present but undefined means "clear this field".
+  for (const [k, v] of Object.entries(obj)) out[snake(k)] = v === undefined ? null : v;
+  return out;
+}
+function fromRow<T>(row: Record<string, unknown>): T {
+  const out: Record<string, unknown> = {};
+  // `location` is a generated PostGIS column; the app works with lat/lng.
+  for (const [k, v] of Object.entries(row)) if (v !== null && k !== "location" && k !== "owner_id") out[camel(k)] = v;
+  return out as T;
+}
+
+/** Production storage. Uses the service-role key, so it must only ever run on the server. */
+export class SupabaseStore implements Store {
+  private db: SupabaseClient;
+
+  constructor(url: string, serviceKey: string, private ownerId?: string) {
+    this.db = createClient(url, serviceKey, { auth: { persistSession: false } });
+  }
+
+  async list<K extends CollectionName>(col: K, where?: Partial<Collections[K]>) {
+    let q = this.db.from(col).select("*");
+    for (const [k, v] of Object.entries(where ?? {})) if (v !== undefined) q = q.eq(snake(k), v as never);
+    const { data, error } = await q.limit(5000);
+    if (error) throw new Error(`${col}: ${error.message}`);
+    return (data ?? []).map((r) => fromRow<Collections[K]>(r));
+  }
+
+  async get<K extends CollectionName>(col: K, id: string) {
+    const { data, error } = await this.db.from(col).select("*").eq("id", id).maybeSingle();
+    if (error) throw new Error(`${col}: ${error.message}`);
+    return data ? fromRow<Collections[K]>(data) : null;
+  }
+
+  async insert<K extends CollectionName>(col: K, row: Collections[K]) {
+    const payload = { ...toRow(row), ...(this.ownerId ? { owner_id: this.ownerId } : {}) };
+    const { data, error } = await this.db.from(col).insert(payload).select("*").single();
+    if (error) throw new Error(`${col}: ${error.message}`);
+    return fromRow<Collections[K]>(data);
+  }
+
+  async update<K extends CollectionName>(col: K, id: string, patch: Partial<Collections[K]>) {
+    const { data, error } = await this.db.from(col).update(toRow(patch)).eq("id", id).select("*").single();
+    if (error) throw new Error(`${col}: ${error.message}`);
+    return fromRow<Collections[K]>(data);
+  }
+
+  async remove<K extends CollectionName>(col: K, id: string) {
+    const { error } = await this.db.from(col).delete().eq("id", id);
+    if (error) throw new Error(`${col}: ${error.message}`);
+  }
+
+  async getSettings(): Promise<Settings> {
+    const { data, error } = await this.db.from("settings").select("data").eq("id", 1).maybeSingle();
+    if (error) throw new Error(`settings: ${error.message}`);
+    return { ...DEFAULT_SETTINGS, ...((data?.data as Partial<Settings>) ?? {}) };
+  }
+
+  async saveSettings(patch: Partial<Settings>) {
+    const next = { ...(await this.getSettings()), ...patch };
+    const { error } = await this.db.from("settings").upsert({ id: 1, data: next });
+    if (error) throw new Error(`settings: ${error.message}`);
+    return next;
+  }
+
+  /** Radius search done inside Postgres with PostGIS (see supabase/migrations). */
+  async contactsWithin(lat: number, lng: number, miles: number) {
+    const { data, error } = await this.db.rpc("contacts_within", { p_lat: lat, p_lng: lng, p_miles: miles });
+    if (error) throw new Error(`contacts_within: ${error.message}`);
+    return (data ?? []) as { id: string; distance_mi: number }[];
+  }
+}
