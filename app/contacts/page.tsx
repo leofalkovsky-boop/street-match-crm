@@ -5,10 +5,12 @@ import { getStore } from "@/lib/db";
 import { loadSampleData, removeSampleData } from "@/lib/seed";
 import { todayToronto } from "@/lib/dates";
 import { deleteFilter, saveFilter } from "@/lib/bulk-actions";
-import { PAGE_SIZE, SORTS, applyFilter, facets, filterFromParams, filterToQuery, isFiltered, priceRange, taskCounts } from "@/lib/contact-filter";
-import { PriorityBadge, ScorePill, Shell, when } from "@/components/Shell";
+import { PAGE_SIZE, SORTS, applyFilter, facets, filterFromParams, filterToQuery, isFiltered, taskCounts } from "@/lib/contact-filter";
+import { Shell } from "@/components/Shell";
 import { ContactImport } from "./import";
 import { BulkBar, SelectPage } from "./bulk-bar";
+import { LeadRow } from "./lead-row";
+import { leadStats } from "@/lib/lead-stats";
 
 async function loadSamples() {
   "use server";
@@ -39,22 +41,39 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
   const f = filterFromParams(sp);
   const page = Math.max(1, Number(typeof sp.page === "string" ? sp.page : 1) || 1);
   const store = getStore();
-  const [contacts, tasks, saved, campaigns, emails] = await Promise.all([
+  const [contacts, tasks, saved, campaigns, emails, activities, conversations, messages] = await Promise.all([
     store.list("contacts"),
     store.list("tasks"),
     store.list("saved_filters"),
     store.list("campaigns"),
     store.list("email_designs"),
+    store.list("activities"),
+    store.list("conversations"),
+    store.list("messages"),
   ]);
   const today = todayToronto();
   const counts = taskCounts(tasks, today);
   const matching = applyFilter(contacts, f, counts);
-  const pages = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
-  const shown = matching.slice((Math.min(page, pages) - 1) * PAGE_SIZE, Math.min(page, pages) * PAGE_SIZE);
+  const sizeParam = Number(typeof sp.size === "string" ? sp.size : PAGE_SIZE);
+  const size = [10, 25, 50, 100].includes(sizeParam) ? sizeParam : PAGE_SIZE;
+  const pages = Math.max(1, Math.ceil(matching.length / size));
+  const current = Math.min(page, pages);
+  const shown = matching.slice((current - 1) * size, current * size);
+  const stats = leadStats(activities, conversations, messages, tasks, today);
+  const now = new Date();
+  const weekAgo = new Date(now.getTime() - 7 * 86_400_000).toISOString();
+  const lastTouch = (id: string, fallback?: string) => stats.get(id)?.lastContact ?? fallback;
+  const summary: [string, number, string][] = [
+    ["New this week", matching.filter((c) => c.createdAt >= weekAgo).length, "text-gold"],
+    ["Hot", matching.filter((c) => c.score === "hot").length, "text-[#f3a37a]"],
+    ["Never contacted", matching.filter((c) => !lastTouch(c.id, c.lastContactedAt)).length, "text-white"],
+    ["Overdue tasks", matching.filter((c) => counts.get(c.id)?.overdue).length, "text-[#f3a37a]"],
+  ];
   const { sources, tags, leadTypes } = facets(contacts);
   const hasSamples = contacts.some((c) => c.sample);
   const query = filterToQuery(f);
-  const pageLink = (n: number) => `/contacts?${filterToQuery(f, { page: String(n) })}`;
+  const pageLink = (n: number, sz = size) => `/contacts?${filterToQuery(f, { page: String(n), ...(sz !== PAGE_SIZE ? { size: String(sz) } : {}) })}`;
+  const pageNums = [...new Set([1, current - 2, current - 1, current, current + 1, current + 2, pages])].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
   const chip = (q: string, label: string, key: string) => {
     const on = query === q || (q && query.split("&").filter((x) => !x.startsWith("sort=")).join("&") === q);
     return (
@@ -81,7 +100,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
       <nav aria-label="Pinned filters" className="mb-3 flex flex-wrap items-center gap-1.5">
         <span className="text-sm text-mut">Pinned:</span>
         {PINS.map(([q, l]) => chip(q, l, q))}
-        {tags.filter((t) => ["AgentLocator", "BoldTrail", "LinkedIn", "Facebook", "Phone contacts"].includes(t)).map((t) => chip(`tag=${encodeURIComponent(t)}`, t, `t-${t}`))}
+        {tags.filter((t) => ["AgentLocator", "BoldTrail", "LinkedIn", "KITS", "Facebook", "Phone contacts"].includes(t)).map((t) => chip(`tag=${encodeURIComponent(t)}`, t, `t-${t}`))}
         {saved.map((s) => (
           <span key={s.id} className="inline-flex items-center">
             {chip(s.query, s.name, s.id)}
@@ -128,56 +147,44 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
         tags={tags}
       />
 
-      <p className="mb-2 text-sm text-mut">
-        {matching.length.toLocaleString()} {isFiltered(f) ? "matching" : "contacts"}
-        {pages > 1 ? `, page ${Math.min(page, pages)} of ${pages}` : ""}
-      </p>
+      <section aria-label="At a glance" className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-navy text-white shadow-sm sm:grid-cols-5">
+        <div className="col-span-2 px-5 py-4 sm:col-span-1">
+          <div className="font-serif text-3xl leading-none text-gold">{matching.length.toLocaleString()}</div>
+          <div className="mt-1 text-[13px] text-white/70">{isFiltered(f) ? "matching leads" : "leads & contacts"}</div>
+        </div>
+        {summary.map(([label, n, tone]) => (
+          <div key={label} className="border-white/10 px-5 py-4 sm:border-l">
+            <div className={`font-serif text-2xl leading-none ${tone}`}>{n.toLocaleString()}</div>
+            <div className="mt-1 text-[13px] text-white/70">{label}</div>
+          </div>
+        ))}
+      </section>
+
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm text-mut">
+        <span>
+          Showing {shown.length ? ((current - 1) * size + 1).toLocaleString() : 0}–{((current - 1) * size + shown.length).toLocaleString()} of {matching.length.toLocaleString()}
+        </span>
+        <span className="flex items-center gap-1">
+          Show
+          {[10, 25, 50, 100].map((n) => (
+            <Link key={n} href={pageLink(1, n)} aria-current={n === size ? "true" : undefined} className={`rounded-md px-2 py-0.5 ${n === size ? "bg-navy text-white" : "hover:bg-soft"}`}>{n}</Link>
+          ))}
+        </span>
+      </div>
 
       {shown.length ? (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto rounded-2xl border border-line bg-card shadow-sm">
           <table className="w-full border-collapse text-[15px]">
             <thead>
-              <tr className="text-left text-sm text-mut">
-                <th className="border-b border-line px-2 py-2"><SelectPage /></th>
-                {["Name", "Stage / type", "Source", "Price / city", "Timeline", "Last contact", "Tasks", "Score"].map((h) => (
-                  <th key={h} className="border-b border-line px-2 py-2 font-semibold whitespace-nowrap">{h}</th>
+              <tr className="bg-navy text-left text-[12px] tracking-wide text-white/85 uppercase">
+                <th className="px-3 py-3"><SelectPage /></th>
+                {["Lead", "Stage / type", "Registered / source", "Price / city", "Timeline", "Last contact", "Tasks", ""].map((h, i) => (
+                  <th key={i} className="px-3 py-3 font-semibold whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {shown.map((c) => {
-                const t = counts.get(c.id);
-                return (
-                  <tr key={c.id} className="align-top">
-                    <td className="border-b border-line px-2 py-2.5">
-                      <input type="checkbox" name="ids" value={c.id} form="bulk" className="h-4 w-4" aria-label={`Select ${c.name}`} />
-                    </td>
-                    <td className="border-b border-line px-2 py-2.5 min-w-[14rem]">
-                      <Link className="font-semibold text-acc" href={`/contacts/${c.id}`}>{c.name || "(no name)"}</Link>
-                      <PriorityBadge p={c.priority} />
-                      {c.sample ? <span className="pill ml-2">Sample</span> : null}
-                      <div className="text-sm text-mut">{[c.phone, c.email].filter(Boolean).join(" · ")}</div>
-                      {c.tags?.length ? (
-                        <div className="mt-1 flex flex-wrap gap-1">
-                          {c.tags.slice(0, 4).map((tag) => (
-                            <Link key={tag} href={`/contacts?tag=${encodeURIComponent(tag)}`} className="rounded-full bg-acc2 px-2 py-0.5 text-[12px] text-acc">{tag}</Link>
-                          ))}
-                          {c.tags.length > 4 ? <span className="text-[12px] text-mut">+{c.tags.length - 4}</span> : null}
-                        </div>
-                      ) : null}
-                    </td>
-                    <td className="border-b border-line px-2 py-2.5">{c.stage}<div className="text-sm text-mut">{c.leadType}</div></td>
-                    <td className="border-b border-line px-2 py-2.5">{c.source}<div className="text-sm text-mut whitespace-nowrap">{c.createdAt.slice(0, 10)}</div></td>
-                    <td className="border-b border-line px-2 py-2.5">{priceRange(c) || <span className="text-mut">–</span>}<div className="text-sm text-mut">{c.city}</div></td>
-                    <td className="border-b border-line px-2 py-2.5">{c.timeline ?? c.qualification?.timeline ?? <span className="text-mut">–</span>}</td>
-                    <td className="border-b border-line px-2 py-2.5 whitespace-nowrap">{c.lastContactedAt ? when(c.lastContactedAt) : <span className="text-mut">Never</span>}</td>
-                    <td className="border-b border-line px-2 py-2.5 whitespace-nowrap">
-                      {t?.open ? <span className={t.overdue ? "font-semibold text-bad" : ""}>{t.open} open{t.overdue ? `, ${t.overdue} late` : ""}</span> : <span className="text-mut">0</span>}
-                    </td>
-                    <td className="border-b border-line px-2 py-2.5"><ScorePill score={c.score} /></td>
-                  </tr>
-                );
-              })}
+              {shown.map((c) => <LeadRow key={c.id} c={c} s={stats.get(c.id)} now={now} />)}
             </tbody>
           </table>
         </div>
@@ -189,10 +196,15 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
       )}
 
       {pages > 1 ? (
-        <nav aria-label="Pages" className="mt-4 flex flex-wrap items-center gap-2">
-          {page > 1 ? <Link className="btn" href={pageLink(page - 1)}>Previous</Link> : null}
-          <span className="text-sm text-mut">Page {Math.min(page, pages)} of {pages}</span>
-          {page < pages ? <Link className="btn" href={pageLink(page + 1)}>Next</Link> : null}
+        <nav aria-label="Pages" className="mt-4 flex flex-wrap items-center justify-end gap-1 text-sm">
+          {current > 1 ? <Link className="rounded-md px-3 py-1.5 hover:bg-soft" href={pageLink(current - 1)}>← Prev</Link> : null}
+          {pageNums.map((n, i) => (
+            <span key={n} className="flex items-center gap-1">
+              {i && n - pageNums[i - 1] > 1 ? <span className="px-1 text-mut">…</span> : null}
+              <Link href={pageLink(n)} aria-current={n === current ? "page" : undefined} className={`grid h-8 min-w-8 place-items-center rounded-full px-2 ${n === current ? "bg-gold font-semibold text-navy" : "hover:bg-soft"}`}>{n}</Link>
+            </span>
+          ))}
+          {current < pages ? <Link className="rounded-md px-3 py-1.5 hover:bg-soft" href={pageLink(current + 1)}>Next →</Link> : null}
         </nav>
       ) : null}
     </Shell>
