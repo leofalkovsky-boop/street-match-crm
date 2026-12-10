@@ -19,7 +19,12 @@ export function Shell({ active, title, sub, children }: { active: string; title:
     <>
       <header className="border-b border-line">
         <div className="mx-auto max-w-[1240px] px-4 pt-6 sm:px-8">
-          <p className="text-sm text-mut">Street Match CRM</p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm text-mut">Street Match CRM</p>
+            <form action="/api/logout" method="post">
+              <button className="text-sm text-mut underline underline-offset-2 hover:text-ink">Sign out</button>
+            </form>
+          </div>
           <h1 className="mt-1 text-3xl sm:text-4xl">{title}</h1>
           {sub ? <div className="mt-1 text-mut">{sub}</div> : null}
           <nav aria-label="CRM sections" className="mt-4 flex gap-1.5 overflow-x-auto pb-3">
