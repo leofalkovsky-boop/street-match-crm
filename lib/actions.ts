@@ -479,3 +479,11 @@ export async function saveEmailSettings(form: FormData) {
   });
   refresh();
 }
+
+/** Change a contact's stage straight from the leads list. */
+export async function setContactStage(id: string, stage: string) {
+  const stages = ["New lead", "Active buyer", "Active seller", "Past client", "Sphere"];
+  if (!stages.includes(stage)) return;
+  await getStore().update("contacts", id, { stage: stage as ContactStage });
+  revalidatePath("/contacts");
+}

@@ -9,7 +9,8 @@ import { PAGE_SIZE, SORTS, applyFilter, facets, filterFromParams, filterToQuery,
 import { Shell } from "@/components/Shell";
 import { ContactImport } from "./import";
 import { BulkBar, SelectPage } from "./bulk-bar";
-import { LeadRow } from "./lead-row";
+import { ICONS, LeadRow } from "./lead-row";
+import { AutoSelect } from "./auto-select";
 import { leadStats } from "@/lib/lead-stats";
 
 async function loadSamples() {
@@ -61,152 +62,161 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
   const shown = matching.slice((current - 1) * size, current * size);
   const stats = leadStats(activities, conversations, messages, tasks, today);
   const now = new Date();
-  const weekAgo = new Date(now.getTime() - 7 * 86_400_000).toISOString();
-  const lastTouch = (id: string, fallback?: string) => stats.get(id)?.lastContact ?? fallback;
-  const summary: [string, number, string][] = [
-    ["New this week", matching.filter((c) => c.createdAt >= weekAgo).length, "text-gold"],
-    ["Hot", matching.filter((c) => c.score === "hot").length, "text-[#f3a37a]"],
-    ["Never contacted", matching.filter((c) => !lastTouch(c.id, c.lastContactedAt)).length, "text-white"],
-    ["Overdue tasks", matching.filter((c) => counts.get(c.id)?.overdue).length, "text-[#f3a37a]"],
-  ];
   const { sources, tags, leadTypes } = facets(contacts);
   const hasSamples = contacts.some((c) => c.sample);
   const query = filterToQuery(f);
   const pageLink = (n: number, sz = size) => `/contacts?${filterToQuery(f, { page: String(n), ...(sz !== PAGE_SIZE ? { size: String(sz) } : {}) })}`;
   const pageNums = [...new Set([1, current - 2, current - 1, current, current + 1, current + 2, pages])].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
-  const chip = (q: string, label: string, key: string) => {
+  const PIN_ICON: Record<string, string> = { "priority=1": "1", "priority=2": "2", "priority=3": "3", "score=hot": "🔥", "score=warm": "🙂", "score=nurture": "🥶" };
+  const pin = (q: string, label: string, key: string) => {
     const on = query === q || (q && query.split("&").filter((x) => !x.startsWith("sort=")).join("&") === q);
+    const icon = PIN_ICON[q];
     return (
-      <Link key={key} href={on ? "/contacts" : `/contacts?${q}`} aria-current={on ? "true" : undefined} className={`pill !text-[13px] ${on ? "!border-ink !bg-ink !text-bg" : ""}`}>
+      <Link key={key} href={on ? "/contacts" : `/contacts?${q}`} aria-current={on ? "true" : undefined}
+        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-[3px] text-[13px] ${on ? "border-[#2f8ad8] bg-[#2f8ad8] text-white" : "border-[#cfd5dd] bg-[#eef0f3] text-[#6b7480] hover:border-[#2f8ad8] hover:text-[#2f8ad8] dark:border-line dark:bg-soft"}`}>
+        {icon ? <span className={/\d/.test(icon) ? "grid h-4 w-4 place-items-center rounded-[3px] bg-[#5b9bd5] text-[10px] font-bold text-white" : ""}>{icon}</span> : null}
         {label}
       </Link>
     );
   };
-
-  return (
-    <Shell active="/contacts" title="Contacts" sub={`${contacts.length.toLocaleString()} contacts`}>
-      <div className="mb-4 flex flex-wrap gap-2">
-        <Link href="/contacts/new" className="btn btn-pri">Add contact</Link>
-        <details className="group">
-          <summary className="btn cursor-pointer list-none">Import contacts</summary>
-          <div className="mt-3"><ContactImport /></div>
-        </details>
-        <Link href="/contacts/duplicates" className="btn">Find duplicates</Link>
-        <form>
-          {hasSamples ? <button formAction={removeSamples} className="btn">Remove sample data</button> : contacts.length ? null : <button formAction={loadSamples} className="btn">Load sample data</button>}
-        </form>
-      </div>
-
-      <nav aria-label="Pinned filters" className="mb-3 flex flex-wrap items-center gap-1.5">
-        <span className="text-sm text-mut">Pinned:</span>
-        {PINS.map(([q, l]) => chip(q, l, q))}
-        {tags.filter((t) => ["AgentLocator", "BoldTrail", "LinkedIn", "KITS", "Facebook", "Phone contacts"].includes(t)).map((t) => chip(`tag=${encodeURIComponent(t)}`, t, `t-${t}`))}
-        {saved.map((s) => (
-          <span key={s.id} className="inline-flex items-center">
-            {chip(s.query, s.name, s.id)}
-            <form action={deleteFilter}>
-              <input type="hidden" name="id" value={s.id} />
-              <button className="ml-0.5 px-1 text-mut hover:text-bad" aria-label={`Remove saved filter ${s.name}`}>×</button>
-            </form>
+  const keep = Object.entries({ stage: f.stage, tag: f.tag, source: f.source, leadType: f.leadType, score: f.score, priority: f.priority, tasks: f.tasks, alerts: f.alerts }).filter(([, v]) => v) as [string, string][];
+  const from = shown.length ? (current - 1) * size + 1 : 0;
+  const pager =
+    pages > 1 ? (
+      <nav aria-label="Pages" className="flex flex-wrap items-center gap-1 text-[13px] text-[#3c4450] dark:text-ink">
+        {current > 1 ? <Link className="px-2 py-1 hover:text-[#2f8ad8]" href={pageLink(current - 1)}>← PREV</Link> : <span className="px-2 py-1 text-[#b8bec6]">← PREV</span>}
+        {pageNums.map((n, i) => (
+          <span key={n} className="flex items-center gap-1">
+            {i && n - pageNums[i - 1] > 1 ? <span className="px-1">…</span> : null}
+            <Link href={pageLink(n)} aria-current={n === current ? "page" : undefined} className={`grid h-7 min-w-7 place-items-center rounded-full px-1.5 ${n === current ? "bg-[#2f8ad8] text-white" : "hover:text-[#2f8ad8]"}`}>{n}</Link>
           </span>
         ))}
+        {current < pages ? <Link className="px-2 py-1 hover:text-[#2f8ad8]" href={pageLink(current + 1)}>NEXT →</Link> : <span className="px-2 py-1 text-[#b8bec6]">NEXT →</span>}
       </nav>
+    ) : null;
+  const toolbarBtn = "flex cursor-pointer list-none items-center gap-1.5 text-[14px] font-semibold tracking-wide text-[#2f8ad8] uppercase hover:text-[#1d6fb8]";
+  const chevron = <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M6 9l6 6 6-6" /></svg>;
 
-      <form className="mb-3 grid gap-2 sm:flex sm:flex-wrap" action="/contacts" role="search">
-        <label htmlFor="q" className="sr-only">Search contacts</label>
-        <input id="q" name="q" type="search" defaultValue={f.q} placeholder="Search name, street, postal code, email, phone, tag…" className="field sm:max-w-xs" />
-        <Select name="stage" label="Stage" value={f.stage} options={STAGES} />
-        <Select name="tag" label="Tag" value={f.tag} options={tags} />
-        <Select name="source" label="Source" value={f.source} options={sources} />
-        {leadTypes.length ? <Select name="leadType" label="Lead type" value={f.leadType} options={leadTypes} /> : null}
-        <Select name="score" label="Score" value={f.score} options={["hot", "warm", "nurture", "unknown"]} />
-        <Select name="priority" label="Priority" value={f.priority} options={["1", "2", "3", "any"]} labels={{ 1: "1st", 2: "2nd", 3: "3rd", any: "Any priority" }} />
-        <Select name="tasks" label="Tasks" value={f.tasks} options={["open", "overdue"]} labels={{ open: "Has open tasks", overdue: "Has overdue tasks" }} />
-        <Select name="alerts" label="Street Match" value={f.alerts} options={["on", "off"]} labels={{ on: "Alerts on", off: "Not enrolled" }} />
-        <select name="sort" aria-label="Sort" defaultValue={f.sort ?? "newest"} className="field w-auto">
-          {Object.entries(SORTS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-        </select>
-        <button className="btn">Filter</button>
-        {isFiltered(f) ? <Link href="/contacts" className="btn">Clear</Link> : null}
-      </form>
-
-      {isFiltered(f) ? (
-        <form action={saveFilter} className="mb-3 flex flex-wrap items-center gap-2">
-          <input type="hidden" name="query" value={query} />
-          <label className="text-sm text-mut" htmlFor="filter-name">Save this filter as</label>
-          <input id="filter-name" name="name" required maxLength={60} className="field w-auto" placeholder="e.g. Hot Barrie buyers" />
-          <button className="btn">Save</button>
-        </form>
-      ) : null}
-
-      <BulkBar
-        total={matching.length}
-        query={query}
-        campaigns={campaigns.map((c) => ({ id: c.id, name: c.name }))}
-        emails={emails.map((e) => ({ id: e.id, name: e.name }))}
-        tags={tags}
-      />
-
-      <section aria-label="At a glance" className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-navy text-white shadow-sm sm:grid-cols-5">
-        <div className="col-span-2 px-5 py-4 sm:col-span-1">
-          <div className="font-serif text-3xl leading-none text-gold">{matching.length.toLocaleString()}</div>
-          <div className="mt-1 text-[13px] text-white/70">{isFiltered(f) ? "matching leads" : "leads & contacts"}</div>
+  return (
+    <Shell active="/contacts" title="Leads" sub={`${contacts.length.toLocaleString()} contacts`}>
+      <div className="overflow-hidden rounded-xl border border-[#e2e5ea] bg-card shadow-sm dark:border-line">
+        {/* Toolbar, as in AgentLocator */}
+        <div className="flex flex-wrap items-start gap-x-8 gap-y-2 border-b border-[#e7e9ee] px-4 py-3 dark:border-line">
+          <details className="group">
+            <summary className={toolbarBtn}><svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 text-[#e2a030]" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4" /></svg>Apply actions {chevron}</summary>
+            <div className="mt-3 w-[min(56rem,85vw)]">
+              <BulkBar total={matching.length} query={query} campaigns={campaigns.map((c) => ({ id: c.id, name: c.name }))} emails={emails.map((e) => ({ id: e.id, name: e.name }))} tags={tags} />
+            </div>
+          </details>
+          <details className="group">
+            <summary className={toolbarBtn}><svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 5h18l-7 8v6l-4 2v-8z" /></svg>Apply saved filter {chevron}</summary>
+            <div className="mt-3 min-w-[16rem] rounded-lg border border-[#e2e5ea] p-2 dark:border-line">
+              {saved.length ? saved.map((sv) => (
+                <div key={sv.id} className="flex items-center justify-between gap-3 rounded px-2 py-1.5 hover:bg-[#eef4fb] dark:hover:bg-soft">
+                  <Link href={`/contacts?${sv.query}`} className="text-[14px] text-[#2f8ad8]">{sv.name}</Link>
+                  <form action={deleteFilter}>
+                    <input type="hidden" name="id" value={sv.id} />
+                    <button className="text-mut hover:text-bad" aria-label={`Remove saved filter ${sv.name}`}>×</button>
+                  </form>
+                </div>
+              )) : <p className="px-2 py-1.5 text-[13px] text-mut">No saved filters yet. Set filters below, then save them.</p>}
+            </div>
+          </details>
+          <Link href="/contacts/new" className={toolbarBtn}><span className="grid h-5 w-5 place-items-center rounded-full border-2 border-[#e4407b] text-[#e4407b]"><svg viewBox="0 0 24 24" aria-hidden="true" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="3"><path d={ICONS.plus} /></svg></span>Add new lead</Link>
+          <details className="group">
+            <summary className={toolbarBtn}>Import {chevron}</summary>
+            <div className="mt-3"><ContactImport /></div>
+          </details>
+          <Link href="/contacts/duplicates" className={toolbarBtn}>Find duplicates</Link>
+          <form>
+            {hasSamples ? <button formAction={removeSamples} className={toolbarBtn}>Remove sample data</button> : contacts.length ? null : <button formAction={loadSamples} className={toolbarBtn}>Load sample data</button>}
+          </form>
         </div>
-        {summary.map(([label, n, tone]) => (
-          <div key={label} className="border-white/10 px-5 py-4 sm:border-l">
-            <div className={`font-serif text-2xl leading-none ${tone}`}>{n.toLocaleString()}</div>
-            <div className="mt-1 text-[13px] text-white/70">{label}</div>
-          </div>
-        ))}
-      </section>
 
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm text-mut">
-        <span>
-          Showing {shown.length ? ((current - 1) * size + 1).toLocaleString() : 0}–{((current - 1) * size + shown.length).toLocaleString()} of {matching.length.toLocaleString()}
-        </span>
-        <span className="flex items-center gap-1">
-          Show
-          {[10, 25, 50, 100].map((n) => (
-            <Link key={n} href={pageLink(1, n)} aria-current={n === size ? "true" : undefined} className={`rounded-md px-2 py-0.5 ${n === size ? "bg-navy text-white" : "hover:bg-soft"}`}>{n}</Link>
-          ))}
-        </span>
-      </div>
-
-      {shown.length ? (
-        <div className="overflow-x-auto rounded-2xl border border-line bg-card shadow-sm">
-          <table className="w-full border-collapse text-[15px]">
-            <thead>
-              <tr className="bg-navy text-left text-[12px] tracking-wide text-white/85 uppercase">
-                <th className="px-3 py-3"><SelectPage /></th>
-                {["Lead", "Stage / type", "Registered / source", "Price / city", "Timeline", "Last contact", "Tasks", ""].map((h, i) => (
-                  <th key={i} className="px-3 py-3 font-semibold whitespace-nowrap">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((c) => <LeadRow key={c.id} c={c} s={stats.get(c.id)} now={now} />)}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <div className="rounded-2xl border border-dashed border-line p-8 text-center">
-          <h2 className="text-2xl">{contacts.length ? "No contacts match" : "No contacts yet"}</h2>
-          <p className="mt-2 text-mut">{contacts.length ? "Try clearing a filter." : "Import your contacts above, or load the sample data to try things out."}</p>
-        </div>
-      )}
-
-      {pages > 1 ? (
-        <nav aria-label="Pages" className="mt-4 flex flex-wrap items-center justify-end gap-1 text-sm">
-          {current > 1 ? <Link className="rounded-md px-3 py-1.5 hover:bg-soft" href={pageLink(current - 1)}>← Prev</Link> : null}
-          {pageNums.map((n, i) => (
-            <span key={n} className="flex items-center gap-1">
-              {i && n - pageNums[i - 1] > 1 ? <span className="px-1 text-mut">…</span> : null}
-              <Link href={pageLink(n)} aria-current={n === current ? "page" : undefined} className={`grid h-8 min-w-8 place-items-center rounded-full px-2 ${n === current ? "bg-gold font-semibold text-navy" : "hover:bg-soft"}`}>{n}</Link>
-            </span>
-          ))}
-          {current < pages ? <Link className="rounded-md px-3 py-1.5 hover:bg-soft" href={pageLink(current + 1)}>Next →</Link> : null}
+        {/* Pinned filters */}
+        <nav aria-label="Pinned filters" className="flex flex-wrap items-center gap-1.5 border-b border-[#e7e9ee] px-4 py-2.5 dark:border-line">
+          <span className="mr-1 text-[14px] text-ink">📌 Pinned:</span>
+          {PINS.map(([q, l]) => pin(q, l, q))}
+          {tags.filter((t) => ["AgentLocator", "BoldTrail", "LinkedIn", "KITS", "Facebook", "Phone contacts"].includes(t)).map((t) => pin(`tag=${encodeURIComponent(t)}`, t, `t-${t}`))}
+          {saved.map((sv) => pin(sv.query, sv.name, sv.id))}
         </nav>
-      ) : null}
+
+        {/* Filters */}
+        <details className="border-b border-[#e7e9ee] bg-[#f7f8fa] dark:border-line dark:bg-soft" open={isFiltered(f) || undefined}>
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 px-4 py-3 text-[14px] font-semibold tracking-wide text-[#3c4450] uppercase dark:text-ink">
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 text-[#2f8ad8]" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 5h18l-7 8v6l-4 2v-8z" /></svg>Filters {chevron}
+          </summary>
+          <div className="px-4 pb-4">
+            <form className="grid gap-2 sm:flex sm:flex-wrap" action="/contacts">
+              {f.q ? <input type="hidden" name="q" value={f.q} /> : null}
+              <Select name="stage" label="Stage" value={f.stage} options={STAGES} />
+              <Select name="tag" label="Tag" value={f.tag} options={tags} />
+              <Select name="source" label="Source" value={f.source} options={sources} />
+              {leadTypes.length ? <Select name="leadType" label="Lead type" value={f.leadType} options={leadTypes} /> : null}
+              <Select name="score" label="Score" value={f.score} options={["hot", "warm", "nurture", "unknown"]} />
+              <Select name="priority" label="Priority" value={f.priority} options={["1", "2", "3", "any"]} labels={{ 1: "1st", 2: "2nd", 3: "3rd", any: "Any priority" }} />
+              <Select name="tasks" label="Tasks" value={f.tasks} options={["open", "overdue"]} labels={{ open: "Has open tasks", overdue: "Has overdue tasks" }} />
+              <Select name="alerts" label="Street Match" value={f.alerts} options={["on", "off"]} labels={{ on: "Alerts on", off: "Not enrolled" }} />
+              {f.sort ? <input type="hidden" name="sort" value={f.sort} /> : null}
+              <button className="btn">Apply filters</button>
+              {isFiltered(f) ? <Link href="/contacts" className="btn">Clear</Link> : null}
+            </form>
+            {isFiltered(f) ? (
+              <form action={saveFilter} className="mt-3 flex flex-wrap items-center gap-2">
+                <input type="hidden" name="query" value={query} />
+                <label className="text-sm text-mut" htmlFor="filter-name">Save this filter as</label>
+                <input id="filter-name" name="name" required maxLength={60} className="field w-auto" placeholder="e.g. Hot Barrie buyers" />
+                <button className="btn">Save</button>
+              </form>
+            ) : null}
+          </div>
+        </details>
+
+        {/* Sort, rows per page and search */}
+        <form action="/contacts" role="search" className="flex flex-wrap items-center gap-2 px-4 pt-4">
+          {keep.map(([k2, v]) => <input key={k2} type="hidden" name={k2} value={v} />)}
+          <AutoSelect name="sort" label="Sort" value={f.sort ?? "newest"} options={Object.entries(SORTS)} />
+          <AutoSelect name="size" label="Rows per page" value={String(size)} options={[["10", "10"], ["25", "25"], ["50", "50"], ["100", "100"]]} />
+          <div className="ml-auto flex w-full items-center overflow-hidden rounded-full border border-[#cfd5dd] bg-card sm:w-[28rem] dark:border-line">
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="ml-3 h-4 w-4 shrink-0 text-[#6b7480]" fill="none" stroke="currentColor" strokeWidth="2"><path d={ICONS.search} /></svg>
+            <label htmlFor="q" className="sr-only">Search leads</label>
+            <input id="q" name="q" type="search" defaultValue={f.q} placeholder="Enter search criteria..." className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-[14px] italic outline-none" />
+            <button className="rounded-full bg-[#2f8ad8] px-8 py-1.5 text-[14px] text-white hover:bg-[#1d6fb8]">Search</button>
+          </div>
+        </form>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px] text-[#3c4450] dark:text-ink">
+          <span>Showing {from.toLocaleString()}-{((current - 1) * size + shown.length).toLocaleString()} of {matching.length.toLocaleString()}</span>
+          {pager}
+        </div>
+
+        {shown.length ? (
+          <div className="overflow-x-auto px-4 pb-2">
+            <table className="w-full border-collapse border border-[#e2e5ea] text-[15px] dark:border-line">
+              <thead>
+                <tr className="bg-[#f3f4f7] text-left text-[12px] text-[#3c4450] uppercase dark:bg-soft dark:text-ink">
+                  <th className="border-b border-[#e2e5ea] px-3 py-3 text-center dark:border-line"><SelectPage /></th>
+                  {["Info", "Pipeline/Status/Type", "Reg/Source", "Price/City", "Timeline", "Activity", "Last contact", "Tasks", "Assigned"].map((h) => (
+                    <th key={h} className="border-b border-l border-[#e2e5ea] px-3 py-3 font-semibold whitespace-nowrap dark:border-line">
+                      <span className="flex items-center justify-between gap-2">{h}{chevron}</span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((c) => <LeadRow key={c.id} c={c} s={stats.get(c.id)} now={now} />)}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="m-4 rounded-xl border border-dashed border-line p-8 text-center">
+            <h2 className="text-2xl">{contacts.length ? "No leads match" : "No contacts yet"}</h2>
+            <p className="mt-2 text-mut">{contacts.length ? "Try clearing a filter." : "Import your contacts above, or load the sample data to try things out."}</p>
+          </div>
+        )}
+
+        <div className="flex justify-end px-4 py-3">{pager}</div>
+      </div>
     </Shell>
   );
 }
