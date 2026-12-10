@@ -10,7 +10,7 @@ describe("ago", () => {
     expect(ago("2026-12-10T16:00:00Z", now)).toBe("2 H");
     expect(ago("2026-12-07T18:00:00Z", now)).toBe("3 D");
     expect(ago("2026-11-10T18:00:00Z", now)).toBe("4 wk");
-    expect(ago("2026-06-10T18:00:00Z", now)).toBe("5 mth");
+    expect(ago("2026-06-10T18:00:00Z", now)).toBe("6 mth");
     expect(ago("2024-12-01T18:00:00Z", now)).toBe("2 yr");
     expect(ago(undefined, now)).toBe("");
   });
