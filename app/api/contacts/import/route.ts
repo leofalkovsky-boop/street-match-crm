@@ -2,7 +2,7 @@ import { z } from "zod";
 import { getStore } from "@/lib/db";
 import { newId, nowIso } from "@/lib/db/store";
 import { geocodeMany } from "@/lib/geo";
-import type { Contact } from "@/lib/types";
+import type { Activity, Contact, ContactStage } from "@/lib/types";
 
 /**
  * Bulk contact import (protected by proxy.ts). The browser parses the .vcf/.csv and sends
@@ -19,8 +19,50 @@ const Row = z.object({
   company: z.string().trim().max(160).optional(),
   birthday: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   notes: z.string().max(2000).optional(),
+  source: z.string().trim().max(60).optional(),
+  leadType: z.string().trim().max(60).optional(),
+  pipeline: z.string().trim().max(60).optional(),
+  tags: z.array(z.string().trim().min(1).max(40)).max(30).optional(),
+  registeredAt: z.string().regex(/^\d{4}-\d{2}-\d{2}/).optional(),
+  city: z.string().trim().max(80).optional(),
+  history: z.string().max(20000).optional(),
+  profileUrl: z.string().max(300).optional(),
+  title: z.string().max(120).optional(),
 });
-const Body = z.object({ source: z.string().max(60).default("Phone contacts"), contacts: z.array(Row).min(1).max(500) });
+const Body = z.object({ source: z.string().trim().min(1).max(40).default("Phone contacts"), contacts: z.array(Row).min(1).max(500) });
+
+/** AgentLocator pipeline / lead type → this CRM's stage. */
+export function stageFor(pipeline = "", leadType = "", fallback: ContactStage = "Sphere"): ContactStage {
+  const p = pipeline.toLowerCase();
+  const t = leadType.toLowerCase();
+  if (/closed|past client|sold|won/.test(p)) return "Past client";
+  if (/sphere|friend|family|referral partner/.test(p + " " + t)) return "Sphere";
+  if (/active|showing|offer|appointment|hot/.test(p)) return /sell|list/.test(t) ? "Active seller" : "Active buyer";
+  if (p || t) return "New lead";
+  return fallback;
+}
+
+/** A website URL as the source becomes a readable name: "https://search.leofalkovsky.com/" → "search.leofalkovsky.com". */
+export function cleanSource(src?: string) {
+  if (!src) return undefined;
+  const m = src.match(/^https?:\/\/(?:www\.)?([^/?#]+)/i);
+  return (m ? m[1] : src).slice(0, 60);
+}
+
+/** "AgentLocator", "BoldTrail", "Phone contacts", "CSV import" → the tag put on every contact from that place. */
+export function platformTagFor(source: string) {
+  return source.trim().slice(0, 40) || "Imported";
+}
+
+function customFieldsFor(c: { pipeline?: string; profileUrl?: string; title?: string }, source: string) {
+  const f: Record<string, string> = {};
+  if (c.pipeline) f[`${source} status`] = c.pipeline;
+  if (c.profileUrl) f[/linkedin\.com/i.test(c.profileUrl) ? "LinkedIn" : "Profile"] = c.profileUrl;
+  if (c.title) f["Job title"] = c.title;
+  return Object.keys(f).length ? f : undefined;
+}
+
+const SIX_MONTHS = 183 * 24 * 3600 * 1000;
 
 const digits = (p?: string) => (p ?? "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
 
@@ -29,25 +71,39 @@ export async function POST(req: Request) {
   if (!parsed.success) return Response.json({ error: "Invalid import batch" }, { status: 400 });
   const store = getStore();
   const existing = await store.list("contacts");
-  const have = new Set<string>();
+  // Every import is tagged with where it came from, so Leo can segment by platform.
+  const platformTag = platformTagFor(parsed.data.source);
+  const have = new Map<string, Contact | null>();
   for (const c of existing) {
-    if (c.email) have.add(c.email.toLowerCase());
-    if (digits(c.phone).length >= 10) have.add(digits(c.phone));
+    if (c.email) have.set(c.email.toLowerCase(), c);
+    if (digits(c.phone).length >= 10) have.set(digits(c.phone), c);
   }
 
+  // Someone already in the CRM is kept as one contact; they just gain this platform's tag.
+  const alsoTagged = new Map<string, Contact>();
   const fresh = parsed.data.contacts.filter((c) => {
     const keys = [c.email?.toLowerCase(), digits(c.phone).length >= 10 ? digits(c.phone) : undefined].filter(Boolean) as string[];
-    if (keys.some((k) => have.has(k))) return false;
-    keys.forEach((k) => have.add(k));
+    const match = keys.map((k) => have.get(k)).find((v) => v !== undefined);
+    if (match !== undefined) {
+      if (match && !(match.tags ?? []).includes(platformTag)) alsoTagged.set(match.id, match);
+      return false;
+    }
+    keys.forEach((k) => have.set(k, null));
     return true;
   });
+  for (const c of alsoTagged.values()) await store.update("contacts", c.id, { tags: [...(c.tags ?? []), platformTag] });
 
   // Only home (or untyped) addresses say where someone lives; work addresses aren't mapped.
   const toLocate = fresh.map((c) => (c.addressType !== "work" ? { address: c.address, postal: c.postal } : {}));
   const geo = await geocodeMany(toLocate);
 
   const now = nowIso();
-  const rows: Contact[] = fresh.map((c, i) => ({
+  const crm = parsed.data.source === "AgentLocator";
+  const rows: Contact[] = fresh.map((c, i) => {
+    const registered = c.registeredAt ? new Date(c.registeredAt) : undefined;
+    // CASL: someone who asked about homes gives implied consent for 6 months after the inquiry.
+    const recentInquiry = crm && registered && !Number.isNaN(registered.getTime()) && Date.now() - registered.getTime() < SIX_MONTHS;
+    return {
     id: newId(),
     name: c.name,
     email: c.email || undefined,
@@ -61,18 +117,35 @@ export async function POST(req: Request) {
     company: c.company,
     birthday: c.birthday,
     notes: c.notes,
-    stage: "Sphere",
-    source: parsed.data.source,
+    stage: stageFor(c.pipeline, c.leadType, crm ? "New lead" : "Sphere"),
+    source: cleanSource(c.source) ?? parsed.data.source,
+    sourcePage: c.source && /^https?:/i.test(c.source) ? c.source : undefined,
     score: "unknown",
     qualification: {},
-    consentEmail: "none",
+    leadType: c.leadType,
+    tags: [...new Set([platformTag, ...(c.tags ?? [])])],
+    city: c.city,
+    customFields: customFieldsFor(c, parsed.data.source),
+    consentEmail: recentInquiry ? "implied" : "none",
     consentSms: "none",
-    createdAt: now,
-  }));
+    consentSource: recentInquiry ? `Inquiry on ${cleanSource(c.source) ?? "website"} (imported from ${parsed.data.source})` : undefined,
+    consentDate: recentInquiry ? registered!.toISOString() : undefined,
+    createdAt: registered && !Number.isNaN(registered.getTime()) ? registered.toISOString() : now,
+  };
+  });
   await store.insertMany("contacts", rows);
+
+  // Notes, call notes and tasks from the old CRM become one pinned note on each timeline.
+  const history: Activity[] = fresh.flatMap((c, i) =>
+    c.history
+      ? [{ id: newId(), contactId: rows[i].id, kind: "Note" as const, note: `Imported from ${parsed.data.source}\n\n${c.history}`, pinned: true, date: (c.registeredAt ?? now).slice(0, 10), createdAt: now }]
+      : [],
+  );
+  if (history.length) await store.insertMany("activities", history);
   return Response.json({
     added: rows.length,
     duplicates: parsed.data.contacts.length - fresh.length,
+    tagged: alsoTagged.size,
     located: rows.filter((r) => r.lat != null).length,
   });
 }

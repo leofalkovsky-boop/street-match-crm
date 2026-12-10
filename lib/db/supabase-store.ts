@@ -106,6 +106,31 @@ export class SupabaseStore implements Store {
     return next;
   }
 
+  private bucket() {
+    return this.db.storage.from("contact-files");
+  }
+
+  async putFile(path: string, bytes: Uint8Array, mime: string) {
+    let { error } = await this.bucket().upload(path, bytes, { contentType: mime, upsert: false });
+    if (error && /not found/i.test(error.message)) {
+      // First upload: create the private bucket.
+      await this.db.storage.createBucket("contact-files", { public: false, fileSizeLimit: 25 * 1024 * 1024 });
+      ({ error } = await this.bucket().upload(path, bytes, { contentType: mime, upsert: false }));
+    }
+    if (error) throw new Error(`file upload: ${error.message}`);
+  }
+
+  async getFile(path: string, downloadName: string) {
+    const { data, error } = await this.bucket().createSignedUrl(path, 60, { download: downloadName });
+    if (error || !data) throw new Error(`file link: ${error?.message}`);
+    return { redirect: data.signedUrl };
+  }
+
+  async deleteFile(path: string) {
+    const { error } = await this.bucket().remove([path]);
+    if (error) throw new Error(`file delete: ${error.message}`);
+  }
+
   /** Radius search done inside Postgres with PostGIS (see supabase/migrations). */
   async contactsWithin(lat: number, lng: number, miles: number) {
     const { data, error } = await this.db.rpc("contacts_within", { p_lat: lat, p_lng: lng, p_miles: miles });

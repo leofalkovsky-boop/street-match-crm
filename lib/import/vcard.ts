@@ -13,6 +13,20 @@ export interface ImportedContact {
   company?: string;
   birthday?: string;
   notes?: string;
+  /** Extra fields from CRM exports (AgentLocator, kvCORE, Follow Up Boss…) */
+  source?: string;
+  leadType?: string;
+  pipeline?: string;
+  tags?: string[];
+  /** YYYY-MM-DD or ISO date the lead registered */
+  registeredAt?: string;
+  city?: string;
+  /** Notes, call notes and tasks history, saved as one timeline note */
+  history?: string;
+  /** LinkedIn profile link */
+  profileUrl?: string;
+  /** Job title */
+  title?: string;
 }
 
 export interface ImportSummary {
@@ -203,11 +217,24 @@ export function parseCsvRows(t: string): string[][] {
   return rows.filter((x) => x.some((v) => v.trim()));
 }
 
-/** CSV exported from Gmail, Outlook, Follow Up Boss, kvCORE, AgentLocator and most CRMs. Columns are matched by name. */
-export function parseCsv(text: string): ImportedContact[] {
-  const R = parseCsvRows(text.replace(/^﻿/, ""));
+/** Parses "MM/DD/YYYY", "YYYY-MM-DD", "MM/DD/YYYY hh:mm AM" and similar into YYYY-MM-DD. */
+export function toIsoDate(v: string): string | undefined {
+  const t = v.trim();
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+  const d = new Date(t);
+  return Number.isNaN(d.getTime()) || !t ? undefined : d.toISOString().slice(0, 10);
+}
+
+/** Rows (header first) from a CSV text, or from an .xlsx sheet read by readSpreadsheet. */
+export function parseRows(rows: string[][]): ImportedContact[] {
+  // Some exports (LinkedIn) start with a few lines of notes before the real header row.
+  const start = rows.findIndex((r) => r.some((x) => /^(first name|name|full name|e-?mail( address)?|given name)$/i.test(x.trim())));
+  const R = start > 0 ? rows.slice(start) : rows;
   if (R.length < 2) return [];
-  const h = R[0].map((x) => x.toLowerCase().trim());
+  const h = R[0].map((x) => x.replace(/^\uFEFF/, "").toLowerCase().trim());
   // Earlier names win; exact header matches beat partial ones ("address" must not match "e-mail address").
   const col = (...names: string[]) => {
     for (const n of names) {
@@ -220,38 +247,84 @@ export function parseCsv(text: string): ImportedContact[] {
     }
     return -1;
   };
+  const exact = (...names: string[]) => names.map((n) => h.indexOf(n)).find((i) => i >= 0) ?? -1;
   const ix = {
     first: col("first name", "given name", "firstname"),
     last: col("last name", "family name", "surname", "lastname"),
     name: h.indexOf("name") >= 0 ? h.indexOf("name") : col("full name", "display name", "contact name"),
     email: col("e-mail 1 - value", "email address", "e-mail address", "email", "e-mail"),
-    phone: col("mobile phone", "cell", "phone 1 - value", "mobile", "phone"),
+    phone: col("mobile phone", "cell", "phone 1 - value", "phone number", "mobile", "phone"),
     street: col("home street", "street", "address 1 - street", "address"),
-    city: col("home city", "city", "address 1 - city"),
+    city: exact("home city", "city", "address 1 - city"),
     postal: col("home postal code", "postal", "zip", "address 1 - postal code"),
     company: col("company", "organization 1 - name", "organization"),
-    notes: col("notes", "note"),
+    birthday: col("date of birth", "birthday", "dob"),
+    registered: col("date lead registered", "date registered", "registered", "date created", "connected on", "created"),
+    profileUrl: exact("url", "profile url", "linkedin url", "linkedin"),
+    title: exact("position", "job title", "title"),
+    source: exact("source", "lead source", "reg source", "registration source"),
+    leadType: exact("lead type", "type"),
+    pipeline: exact("pipeline", "status", "stage", "pipeline status"),
+    tags: exact("tags", "tag"),
+    description: exact("lead description", "description"),
+    notes: exact("notes", "note"),
+    callNotes: exact("call notes"),
+    tasks: exact("tasks"),
+    systemNotes: exact("system notes"),
+    externalId: exact("lead id", "id", "leadid"),
   };
   const g = (r: string[], i: number) => (i >= 0 ? (r[i] ?? "").trim() : "");
   return R.slice(1).map((r) => {
     const name = g(r, ix.name) || [g(r, ix.first), g(r, ix.last)].filter(Boolean).join(" ");
     const street = g(r, ix.street);
     const city = ix.city !== ix.street ? g(r, ix.city) : "";
-    const pc = g(r, ix.postal).toUpperCase().match(CA_POSTAL);
+    const pc = (g(r, ix.postal) || street).toUpperCase().match(CA_POSTAL);
     const c: ImportedContact = { name: name || g(r, ix.company) };
     const email = g(r, ix.email).toLowerCase();
     if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) c.email = email;
     const phone = cleanPhone(g(r, ix.phone));
     if (phone) c.phone = phone;
-    if (street) c.address = [street, city].filter(Boolean).join(", ");
+    if (street) c.address = [street, city && !street.toLowerCase().includes(city.toLowerCase()) ? city : ""].filter(Boolean).join(", ");
     if (pc) c.postal = `${pc[1]} ${pc[2]}`;
     if (c.address) c.addressType = "other";
+    if (city) c.city = city;
     const company = g(r, ix.company);
     if (company && company !== c.name) c.company = company;
-    const notes = g(r, ix.notes);
-    if (notes) c.notes = notes.slice(0, 2000);
+    const bday = toIsoDate(g(r, ix.birthday));
+    if (bday && !bday.startsWith("0001") && !bday.startsWith("1900")) c.birthday = bday;
+    const reg = g(r, ix.registered);
+    if (reg) c.registeredAt = toIsoDate(reg);
+    const src = g(r, ix.source);
+    if (src) c.source = src.slice(0, 60);
+    const lt = g(r, ix.leadType);
+    if (lt) c.leadType = lt.slice(0, 60);
+    const pl = g(r, ix.pipeline);
+    if (pl) c.pipeline = pl.slice(0, 60);
+    const tags = g(r, ix.tags)
+      .split(/[,;|]/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+    if (tags.length) c.tags = [...new Set(tags)].slice(0, 30).map((t) => t.slice(0, 40));
+    const parts = [
+      ["Description", g(r, ix.description)],
+      ["Notes", g(r, ix.notes)],
+      ["Call notes", g(r, ix.callNotes)],
+      ["Tasks", g(r, ix.tasks)],
+    ].filter(([, v]) => v);
+    const url = g(r, ix.profileUrl);
+    if (/^https?:\/\//i.test(url)) c.profileUrl = url.slice(0, 300);
+    const title = g(r, ix.title);
+    if (title) c.title = title.slice(0, 120);
+    const crmExport = ix.description >= 0 || ix.callNotes >= 0 || ix.tasks >= 0;
+    if (!crmExport && parts.length === 1) c.notes = parts[0][1].slice(0, 2000);
+    else if (parts.length) c.history = parts.map(([k, v]) => `${k}:\n${v}`).join("\n\n").slice(0, 20000);
     return c;
   });
+}
+
+/** CSV exported from Gmail, Outlook, Follow Up Boss, kvCORE, AgentLocator and most CRMs. Columns are matched by name. */
+export function parseCsv(text: string): ImportedContact[] {
+  return parseRows(parseCsvRows(text.replace(/^\uFEFF/, "")));
 }
 
 const digitsOf = (p?: string) => (p ?? "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
@@ -266,7 +339,7 @@ export function summarize(all: ImportedContact[]): ImportSummary {
       skipped.noName++;
       continue;
     }
-    if (!c.email && !c.phone && !c.address) {
+    if (!c.email && !c.phone && !c.address && !c.profileUrl) {
       skipped.noContactInfo++;
       continue;
     }

@@ -71,3 +71,13 @@ export function when(iso?: string) {
     sameDay ? { hour: "numeric", minute: "2-digit", timeZone } : { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone },
   );
 }
+
+/** 1st / 2nd / 3rd priority marker. */
+export function PriorityBadge({ p }: { p?: number }) {
+  if (!p) return null;
+  return (
+    <span className="ml-1.5 inline-grid h-5 w-5 place-items-center rounded-full bg-ink text-[11px] font-bold text-bg" title={`Priority ${p}`}>
+      {p}
+    </span>
+  );
+}

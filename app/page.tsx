@@ -40,7 +40,23 @@ export default async function TodayPage() {
   const closingSoon = deals
     .filter((d) => d.closeDate && d.closeDate >= t && d.closeDate <= addDays(t, 14) && !["Closed", "Lost"].includes(d.stage))
     .map((d) => ({ d, contact: byContact.get(d.contactId) }));
-  const birthdays = contacts.filter((c) => c.birthday && c.birthday.slice(5) === t.slice(5));
+  // Birthdays, wedding anniversaries and home-purchase anniversaries in the next 7 days.
+  const next7 = Array.from({ length: 7 }, (_, i) => addDays(t, i).slice(5));
+  const birthdays = contacts
+    .flatMap((c) =>
+      (
+        [
+          ["Birthday", c.birthday],
+          ["Wedding anniversary", c.weddingAnniversary],
+          ["Home anniversary", c.purchaseDate],
+        ] as const
+      )
+        .filter(([what, d]) => d && next7.includes(d.slice(5)) && (what === "Birthday" || d < t))
+        .map(([what, d]) => ({ c, what, day: next7.indexOf(d!.slice(5)), years: Number(t.slice(0, 4)) - Number(d!.slice(0, 4)) })),
+    )
+    .filter((x) => !x.c.unsubscribedAt)
+    .sort((a, b) => a.day - b.day)
+    .slice(0, 10);
   const newLeads = contacts.filter((c) => daysSince(c.createdAt) <= 7 && c.source !== "Sample").length;
 
   const section = (title: string, list: Task[]) =>
@@ -153,9 +169,17 @@ export default async function TodayPage() {
 
           {birthdays.length ? (
             <section>
-              <h2 className="text-2xl">Birthdays today</h2>
-              <ul className="mt-2 grid gap-1">
-                {birthdays.map((c) => <li key={c.id}><Link href={`/contacts/${c.id}`} className="text-acc">{c.name}</Link></li>)}
+              <h2 className="text-2xl">Birthdays &amp; anniversaries</h2>
+              <ul className="mt-2 grid gap-1.5">
+                {birthdays.map(({ c, what, day, years }) => (
+                  <li key={c.id + what}>
+                    <Link href={`/contacts/${c.id}`} className="text-acc">{c.name}</Link>
+                    <span className="text-sm text-mut">
+                      {" "}· {what}
+                      {what !== "Birthday" && years > 0 ? ` (${years} yr${years === 1 ? "" : "s"})` : ""} · {day === 0 ? "today" : day === 1 ? "tomorrow" : `in ${day} days`}
+                    </span>
+                  </li>
+                ))}
               </ul>
             </section>
           ) : null}

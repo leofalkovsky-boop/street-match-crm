@@ -16,6 +16,8 @@ const empty = (): Data => ({
   activities: [],
   campaigns: [],
   email_designs: [],
+  contact_files: [],
+  saved_filters: [],
   settings: { ...DEFAULT_SETTINGS },
 });
 
@@ -102,5 +104,24 @@ export class FileStore implements Store {
 
   saveSettings(patch: Partial<Settings>) {
     return this.write((d) => (d.settings = { ...d.settings, ...patch }));
+  }
+
+  private filePath(p: string) {
+    const safe = p.replace(/\.\.+/g, "").replace(/^\/+/, "");
+    return path.join(path.dirname(this.file), "files", safe);
+  }
+
+  async putFile(p: string, bytes: Uint8Array) {
+    const f = this.filePath(p);
+    await fs.mkdir(path.dirname(f), { recursive: true });
+    await fs.writeFile(f, bytes);
+  }
+
+  async getFile(p: string) {
+    return { bytes: new Uint8Array(await fs.readFile(this.filePath(p))) };
+  }
+
+  async deleteFile(p: string) {
+    await fs.rm(this.filePath(p), { force: true });
   }
 }

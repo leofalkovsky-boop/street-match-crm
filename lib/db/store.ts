@@ -1,4 +1,4 @@
-import type { Activity, Campaign, Contact, EmailDesign, Conversation, Deal, Listing, Message, Settings, StreetMatch, Task } from "@/lib/types";
+import type { Activity, Campaign, Contact, ContactFile, EmailDesign, SavedFilter, Conversation, Deal, Listing, Message, Settings, StreetMatch, Task } from "@/lib/types";
 
 export interface Collections {
   contacts: Contact;
@@ -11,6 +11,8 @@ export interface Collections {
   activities: Activity;
   campaigns: Campaign;
   email_designs: EmailDesign;
+  contact_files: ContactFile;
+  saved_filters: SavedFilter;
 }
 export type CollectionName = keyof Collections;
 
@@ -24,6 +26,11 @@ export interface Store {
   remove<K extends CollectionName>(col: K, id: string): Promise<void>;
   getSettings(): Promise<Settings>;
   saveSettings(patch: Partial<Settings>): Promise<Settings>;
+  /** Private file storage for contact attachments. */
+  putFile(path: string, bytes: Uint8Array, mime: string): Promise<void>;
+  /** A short-lived download link (cloud storage) or the bytes themselves (local dev). */
+  getFile(path: string, downloadName: string): Promise<{ redirect: string } | { bytes: Uint8Array }>;
+  deleteFile(path: string): Promise<void>;
 }
 
 export const newId = () =>

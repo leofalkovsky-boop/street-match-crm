@@ -39,8 +39,36 @@ export function ContactForm({ contact }: { contact?: Contact }) {
         </label>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
+        {field("tags", "Tags (comma separated)", c?.tags?.join(", "), "text", { placeholder: "Investor, Barrie, BoldTrail" })}
+        <label className="grid gap-1 text-sm font-medium">
+          Priority
+          <select name="priority" className="field" defaultValue={c?.priority ? String(c.priority) : ""}>
+            <option value="">None</option>
+            <option value="1">1st priority</option>
+            <option value="2">2nd priority</option>
+            <option value="3">3rd priority</option>
+          </select>
+        </label>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="grid gap-1 text-sm font-medium">
+          Lead type
+          <input name="leadType" list="lead-types" defaultValue={c?.leadType ?? ""} className="field" />
+          <datalist id="lead-types">
+            {["Home Buyer", "Home Seller", "Buyer & Seller", "Rental", "Investor", "Mortgage"].map((t) => <option key={t} value={t} />)}
+          </datalist>
+        </label>
+        {field("city", "City or area", c?.city)}
+        {field("timeline", "Timeline", c?.timeline, "text", { placeholder: "Spring 2027" })}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {field("priceMin", "Price from", c?.priceMin != null ? String(c.priceMin) : "", "text", { inputMode: "numeric", placeholder: "600000" })}
+        {field("priceMax", "Price to", c?.priceMax != null ? String(c.priceMax) : "", "text", { inputMode: "numeric", placeholder: "850000" })}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
         {field("company", "Company (optional)", c?.company)}
-        {field("birthday", "Birthday (optional)", c?.birthday, "date")}
+        {field("birthday", "Birthday", c?.birthday, "date")}
+        {field("weddingAnniversary", "Wedding anniversary", c?.weddingAnniversary, "date")}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1 text-sm font-medium">

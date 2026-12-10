@@ -8,6 +8,7 @@ import { geocode } from "@/lib/geo";
 import { todayToronto } from "@/lib/dates";
 import {
   ACTIVITY_KINDS,
+  CALL_OUTCOMES,
   DEAL_DOCS,
   DEAL_STAGES,
   DOC_STATUSES,
@@ -22,6 +23,15 @@ import {
 
 const str = (f: FormData, k: string, max = 500) => String(f.get(k) ?? "").trim().slice(0, max);
 const ymd = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
+const num = (v: string) => {
+  const n = Number(v.replace(/[$,\s]/g, "").replace(/k$/i, "000").replace(/m$/i, "000000"));
+  return v && Number.isFinite(n) && n >= 0 ? n : undefined;
+};
+/** "Investor, Barrie; past client" → ["Investor", "Barrie", "past client"] */
+function parseTagList(v: string) {
+  const tags = [...new Set(v.split(/[,;]/).map((t) => t.trim().slice(0, 40)).filter(Boolean))].slice(0, 30);
+  return tags.length ? tags : undefined;
+}
 const CONTACT_STAGES: ContactStage[] = ["New lead", "Active buyer", "Active seller", "Past client", "Sphere"];
 
 function refresh() {
@@ -50,7 +60,15 @@ export async function saveContact(form: FormData) {
     company: str(form, "company", 160) || undefined,
     birthday: ymd(str(form, "birthday")),
     notes: str(form, "notes", 4000) || undefined,
+    weddingAnniversary: ymd(str(form, "weddingAnniversary")),
+    priority: ["1", "2", "3"].includes(str(form, "priority")) ? (Number(str(form, "priority")) as 1 | 2 | 3) : undefined,
+    leadType: str(form, "leadType", 60) || undefined,
+    city: str(form, "city", 80) || undefined,
+    priceMin: num(str(form, "priceMin", 20)),
+    priceMax: num(str(form, "priceMax", 20)),
+    timeline: str(form, "timeline", 80) || undefined,
   };
+  if (form.has("tags")) fields.tags = parseTagList(str(form, "tags", 1000));
   const consent = (k: string) => (["express", "implied", "none"].includes(str(form, k)) ? (str(form, k) as "express" | "implied" | "none") : undefined);
 
   const existing = id ? await store.get("contacts", id) : null;
@@ -88,8 +106,18 @@ export async function saveContact(form: FormData) {
 }
 
 export async function deleteContact(form: FormData) {
+  await deleteContactData(str(form, "id", 80));
+  refresh();
+  redirect("/contacts");
+}
+
+/** PIPEDA: removes the contact and everything linked to them, including stored files. */
+export async function deleteContactData(id: string) {
   const store = getStore();
-  const id = str(form, "id", 80);
+  for (const f of await store.list("contact_files", { contactId: id })) {
+    await store.deleteFile(f.path).catch(() => undefined);
+    await store.remove("contact_files", f.id);
+  }
   for (const t of await store.list("tasks", { contactId: id })) await store.remove("tasks", t.id);
   for (const a of await store.list("activities", { contactId: id })) await store.remove("activities", a.id);
   for (const d of await store.list("deals", { contactId: id })) await store.remove("deals", d.id);
@@ -99,8 +127,6 @@ export async function deleteContact(form: FormData) {
     await store.remove("conversations", c.id);
   }
   await store.remove("contacts", id);
-  refresh();
-  redirect("/contacts");
 }
 
 /* ---------- Activity ---------- */
@@ -109,10 +135,20 @@ export async function logActivity(form: FormData) {
   const store = getStore();
   const contactId = str(form, "contactId", 80);
   const kind = (ACTIVITY_KINDS as readonly string[]).includes(str(form, "kind")) ? (str(form, "kind") as (typeof ACTIVITY_KINDS)[number]) : "Note";
-  const note = str(form, "note", 4000);
+  const outcome = (CALL_OUTCOMES as readonly string[]).includes(str(form, "outcome")) ? (str(form, "outcome") as (typeof CALL_OUTCOMES)[number]) : undefined;
+  const note = str(form, "note", 4000) || (kind === "Call" && outcome ? outcome : "");
   if (!contactId || !note) return;
   const date = ymd(str(form, "date")) ?? todayToronto();
-  await store.insert("activities", { id: newId(), contactId, kind, note, date, createdAt: nowIso() });
+  await store.insert("activities", {
+    id: newId(),
+    contactId,
+    kind,
+    note,
+    outcome: kind === "Call" ? outcome : undefined,
+    pinned: form.get("pinned") ? true : undefined,
+    date,
+    createdAt: nowIso(),
+  });
   if (kind !== "Note") await store.update("contacts", contactId, { lastContactedAt: nowIso() });
 
   const followUp = ymd(str(form, "followUp"));

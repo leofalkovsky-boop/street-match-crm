@@ -56,6 +56,71 @@ export interface Contact {
   createdAt: string;
   lastContactedAt?: string;
   sample?: boolean;
+  /** Labels Leo groups people by ("Investor", "Barrie buyer", "Open house 12 Oak"). */
+  tags?: string[];
+  /** Pinned priority: 1st, 2nd or 3rd. */
+  priority?: 1 | 2 | 3;
+  /** Home Buyer, Home Seller, Rental, Investor… */
+  leadType?: string;
+  city?: string;
+  priceMin?: number;
+  priceMax?: number;
+  /** When they plan to move, in their words ("Spring 2027", "0-3 months"). */
+  timeline?: string;
+  /** Spouse, partner, co-buyer, lawyer… */
+  additionalContacts?: AdditionalContact[];
+  /** YYYY-MM-DD */
+  weddingAnniversary?: string;
+  buyerInfo?: BuyerInfo;
+  sellerInfo?: SellerInfo;
+  /** Leo's own fields: name → value. */
+  customFields?: Record<string, string>;
+  /** Id in the system the contact came from (e.g. AgentLocator), so a re-import doesn't duplicate. */
+  externalId?: string;
+}
+
+export interface AdditionalContact {
+  name: string;
+  relation?: string;
+  phone?: string;
+  email?: string;
+}
+
+export interface BuyerInfo {
+  areas?: string;
+  propertyType?: string;
+  beds?: string;
+  baths?: string;
+  mustHaves?: string;
+  preApproved?: "yes" | "no" | "in progress";
+  lender?: string;
+}
+
+export interface SellerInfo {
+  address?: string;
+  expectedPrice?: number;
+  timeline?: string;
+  reason?: string;
+  mortgageWith?: string;
+}
+
+export interface ContactFile {
+  id: string;
+  contactId: string;
+  name: string;
+  size: number;
+  mime: string;
+  /** Storage path */
+  path: string;
+  createdAt: string;
+}
+
+export interface SavedFilter {
+  id: string;
+  name: string;
+  /** The Contacts page query string, e.g. "stage=New+lead&tag=Investor" */
+  query: string;
+  createdAt: string;
 }
 
 export interface Listing {
@@ -202,11 +267,16 @@ export interface Deal {
 }
 
 export const ACTIVITY_KINDS = ["Note", "Call", "Meeting", "Showing", "Email", "Text"] as const;
+export const CALL_OUTCOMES = ["Talked", "Left voicemail", "No answer", "Wrong number"] as const;
 export interface Activity {
   id: string;
   contactId: string;
   kind: (typeof ACTIVITY_KINDS)[number];
   note: string;
+  /** Pinned notes stay at the top of the timeline. */
+  pinned?: boolean;
+  /** For calls */
+  outcome?: (typeof CALL_OUTCOMES)[number];
   /** YYYY-MM-DD */
   date: string;
   createdAt: string;
