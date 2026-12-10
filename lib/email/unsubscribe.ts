@@ -1,7 +1,12 @@
 import { createHmac } from "node:crypto";
 import { safeEqual } from "@/lib/http";
 
-const secret = () => process.env.UNSUBSCRIBE_SECRET || process.env.CRON_SECRET || process.env.CRM_PASSWORD || "dev-unsubscribe-secret";
+// Falls back to a key derived from the database key, so links keep working if the CRM password changes.
+const secret = () =>
+  process.env.UNSUBSCRIBE_SECRET ||
+  (process.env.SUPABASE_SERVICE_ROLE_KEY
+    ? createHmac("sha256", process.env.SUPABASE_SERVICE_ROLE_KEY).update("unsubscribe-links").digest("hex")
+    : process.env.CRON_SECRET || process.env.CRM_PASSWORD || "dev-unsubscribe-secret");
 
 /** A link token that identifies a contact without exposing their id unsigned. */
 export function unsubscribeToken(contactId: string) {
