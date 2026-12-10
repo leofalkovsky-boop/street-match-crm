@@ -279,7 +279,7 @@ export function parseRows(rows: string[][]): ImportedContact[] {
     tags: exact("tags", "tag"),
     description: exact("lead description", "description"),
     notes: exact("notes", "note"),
-    callNotes: exact("call notes"),
+    callNotes: exact("call notes", "calls", "call log"),
     tasks: exact("tasks"),
     systemNotes: exact("system notes"),
     externalId: exact("lead id", "id", "leadid"),
