@@ -98,7 +98,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
   const chevron = <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M6 9l6 6 6-6" /></svg>;
 
   return (
-    <Shell active="/contacts" title="Leads" sub={`${contacts.length.toLocaleString()} contacts`}>
+    <Shell wide active="/contacts" title="Leads" sub={`${contacts.length.toLocaleString()} contacts`}>
       <div className="overflow-hidden rounded-xl border border-[#e2e5ea] bg-card shadow-sm dark:border-line">
         {/* Toolbar, as in AgentLocator */}
         <div className="flex flex-wrap items-start gap-x-8 gap-y-2 border-b border-[#e7e9ee] px-4 py-3 dark:border-line">

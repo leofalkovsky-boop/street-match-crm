@@ -14,7 +14,8 @@ const TABS = [
   { href: "/try", label: "Try Ava" },
 ];
 
-export function Shell({ active, title, sub, children }: { active: string; title: string; sub?: ReactNode; children: ReactNode }) {
+export function Shell({ active, title, sub, children, wide }: { active: string; title: string; sub?: ReactNode; children: ReactNode; wide?: boolean }) {
+  const width = wide ? "max-w-none" : "max-w-[1280px]";
   return (
     <div className="min-h-screen lg:flex">
       <aside className="side bg-navy text-[#e9e4d6] lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col">
@@ -42,11 +43,11 @@ export function Shell({ active, title, sub, children }: { active: string; title:
         </div>
       </aside>
       <div className="min-w-0 flex-1">
-        <header className="mx-auto max-w-[1280px] px-4 pt-6 sm:px-8 lg:pt-8">
+        <header className={`mx-auto ${width} px-4 pt-6 sm:px-8 lg:pt-8`}>
           <h1 className="text-3xl sm:text-[40px]">{title}</h1>
           {sub ? <div className="mt-1.5 text-mut">{sub}</div> : null}
         </header>
-        <main className="mx-auto max-w-[1280px] px-4 py-6 sm:px-8">{children}</main>
+        <main className={`mx-auto ${width} px-4 py-6 sm:px-8`}>{children}</main>
       </div>
     </div>
   );
