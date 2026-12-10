@@ -33,16 +33,22 @@ export default async function StreetMatchPage({ searchParams }: PageProps<"/stre
   };
 
   return (
-    <Shell active="/street-match" title="Street Match" sub="Contacts who live near a new listing: your best reason to call today.">
-      <AlertsPanel stats={stats} />
-      <section className="mb-8">
+    <Shell wide active="/street-match" title="Street Match" sub="Homeowners who hear when homes near theirs list, sell or change price.">
+      <div className="mb-10 grid gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <AlertsPanel stats={stats} />
+        <AlertList rows={enrolled} q={typeof sp.q === "string" ? sp.q : ""} page={Number(sp.page) || 1} show={typeof sp.show === "string" ? sp.show : "all"} />
+      </div>
+      <details className="mb-8 rounded border border-[#d5dde6] bg-card">
+        <summary className="cursor-pointer px-4 py-3 font-semibold text-[#1f3f63] dark:text-[#9cc3ee]">Map of enrolled homes</summary>
+        <div className="p-3">
         <HomesMap
           homes={enrolled
             .filter(({ a }) => a.lat != null && a.lng != null)
             .map(({ c, a }) => ({ id: a.id, contactId: c.id, name: c.name, address: a.address, lat: a.lat!, lng: a.lng!, active: a.active, consent: canEmail(c) }))}
         />
-      </section>
-      <AlertList rows={enrolled} q={typeof sp.q === "string" ? sp.q : ""} page={Number(sp.page) || 1} show={typeof sp.show === "string" ? sp.show : "all"} />
+        </div>
+      </details>
+      <h2 className="mb-3 text-2xl">Who lives near a new listing</h2>
       {!selected ? (
         <div className="rounded-2xl border border-dashed border-line p-8 text-center">
           <h2 className="text-2xl">No listings yet</h2>
@@ -124,92 +130,88 @@ function AlertList({ rows, q, page, show }: { rows: { c: import("@/lib/types").C
   const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
   const p = Math.min(Math.max(1, page), pages);
   const shown = list.slice((p - 1) * PER_PAGE, p * PER_PAGE);
+  // Alerts are checked each morning at 10 am Toronto time (weekly ones a week after the last send).
+  const nowMs = new Date().getTime();
   const next = (a: import("@/lib/types").HomeAlert) => {
-    if (!a.active) return "Paused";
-    if (!a.lastSentAt) return "Next run";
-    const d = new Date(new Date(a.lastSentAt).getTime() + (a.frequency === "weekly" ? 7 : 1) * 86_400_000);
-    return d.toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "America/Toronto" });
+    const fmt = (d: Date) => `${d.toLocaleDateString("en-US", { timeZone: "America/Toronto" })} 10:00 AM`;
+    if (!a.active) return a.lastSentAt ? fmt(new Date(a.lastSentAt)) : "–";
+    const base = a.lastSentAt && a.frequency === "weekly" ? new Date(new Date(a.lastSentAt).getTime() + 7 * 86_400_000) : new Date(nowMs + 86_400_000);
+    return fmt(base.getTime() < nowMs ? new Date(nowMs + 86_400_000) : base);
   };
   const link = (extra: Record<string, string>) => `/street-match?${new URLSearchParams({ ...(q ? { q } : {}), show, ...extra }).toString()}#list`;
   const type = { street: "Street", radius: "Radius", building: "Building" } as const;
+  const th = "border border-[#9cc3e6] bg-gradient-to-b from-[#dff0fb] to-[#b9daf2] px-2 py-1.5 text-left font-bold text-[#1f3f63] whitespace-nowrap";
+  const td = "border-b border-[#e3e8ee] px-2 py-1.5 align-middle dark:border-line";
+  const showing = Math.min(list.length, p * PER_PAGE);
   return (
-    <section id="list" className="mb-10">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 className="text-2xl">Current Street Match list</h2>
-        <form action="/street-match#list" className="flex flex-wrap gap-2" role="search">
+    <section id="list" className="min-w-0">
+      <h2 className="!font-sans text-[22px] font-bold text-ink">
+        Current StreetMatch List <span className="font-normal">(Showing {showing.toLocaleString()} of {list.length.toLocaleString()} Homes on StreetMatch)</span>
+      </h2>
+      {p < pages ? <Link href={link({ page: String(p + 1) })} className="text-[13px] font-semibold text-[#2f8ad8] hover:underline">Show {PER_PAGE} More</Link> : null}
+      <div className="mt-2 mb-2 flex flex-wrap items-center gap-2 border-t-2 border-[#1f3f63] pt-3 text-[13px]">
+        <form action="/street-match#list" className="flex flex-wrap items-center gap-2" role="search">
           <label htmlFor="sm-q" className="sr-only">Search the Street Match list</label>
-          <input id="sm-q" name="q" defaultValue={q} placeholder="Name, phone or address" className="field w-auto" />
-          <select name="show" defaultValue={show} aria-label="Show" className="field w-auto">
+          <input id="sm-q" name="q" defaultValue={q} placeholder="Name, phone or address" className="rounded border border-[#b8c4d0] bg-card px-2 py-1" />
+          <select name="show" defaultValue={show} aria-label="Show" className="rounded border border-[#b8c4d0] bg-card px-2 py-1">
             <option value="all">All homes</option>
             <option value="on">Active</option>
-            <option value="paused">Paused</option>
+            <option value="paused">Not active</option>
             <option value="ready">Ready to send</option>
             <option value="consent">Has email, needs consent</option>
             <option value="noemail">No email yet</option>
           </select>
-          <button className="btn">Search</button>
+          <button className="rounded border border-[#9cc3e6] bg-gradient-to-b from-[#e9f4fc] to-[#b9daf2] px-3 py-1 font-semibold text-[#1f3f63]">Search</button>
+          {q || show !== "all" ? <Link href="/street-match#list" className="rounded border border-[#b8c4d0] px-3 py-1">Clear</Link> : null}
         </form>
-      </div>
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-mut">{list.length.toLocaleString()} home{list.length === 1 ? "" : "s"}{pages > 1 ? `, page ${p} of ${pages}` : ""}</p>
-        <form action={confirmCallTasks} className="flex items-center gap-2">
+        <form action={confirmCallTasks} className="ml-auto">
           {shown.map(({ c, a }) => (a.active && !canEmail(c) ? <input key={a.id} type="hidden" name="contactId" value={c.id} /> : null))}
-          <button className="btn text-sm" title="Adds a call task for each person on this page who hasn't agreed to emails yet">
+          <button className="rounded border border-[#b8c4d0] px-3 py-1 hover:border-[#2f8ad8]" title="Adds a call task for each person shown who hasn't agreed to emails yet">
             Call to confirm alerts ({new Set(shown.filter(({ c, a }) => a.active && !canEmail(c)).map(({ c }) => c.id)).size})
           </button>
         </form>
       </div>
-      <div className="card mt-3 overflow-x-auto">
-        <table className="w-full min-w-[860px] border-collapse text-[15px]">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[900px] border-collapse text-[13px]">
           <thead>
-            <tr className="text-left text-sm text-mut">
-              {["Name", "Phone", "Type", "Address", "Next check", "Frequency", "Email consent", "Active"].map((h) => (
-                <th key={h} className="border-b border-line px-3 py-2.5 font-semibold">{h}</th>
+            <tr>
+              {["Assigned To", "Name", "Phone", "Type", "Address", "Next Check", "Frequency", "Email OK", "Active"].map((h) => (
+                <th key={h} className={th}>{h}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {shown.map(({ c, a }) => (
-              <tr key={a.id}>
-                <td className="border-b border-line px-3 py-2">
-                  <span className="flex items-center gap-2.5">
-                    <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-navy text-[12px] font-semibold text-gold">
-                      {c.name.split(/[\s&]+/).filter((w) => /^[A-Za-z]/.test(w)).slice(0, 2).map((w) => w[0].toUpperCase()).join("")}
-                    </span>
-                    <Link href={`/contacts/${c.id}`} className="font-semibold text-acc">{c.name}</Link>
-                  </span>
-                </td>
-                <td className="border-b border-line px-3 py-2 whitespace-nowrap">{c.phone ?? c.homePhone ? <a href={`tel:${(c.phone ?? c.homePhone)!.replace(/[^\d+]/g, "")}`} className="text-acc">{c.phone ?? c.homePhone}</a> : <span className="text-mut">–</span>}</td>
-                <td className="border-b border-line px-3 py-2"><span className="pill !bg-soft !text-ink">{type[a.area]}{a.area === "radius" ? ` ${a.radiusKm ?? 1} km` : ""}</span></td>
-                <td className="border-b border-line px-3 py-2">{a.address}</td>
-                <td className="border-b border-line px-3 py-2 whitespace-nowrap">{next(a)}</td>
-                <td className="border-b border-line px-3 py-2">{a.frequency === "weekly" ? "Weekly" : "Daily"}</td>
-                <td className="border-b border-line px-3 py-2">
-                  {canEmail(c) ? <span className="pill !bg-[light-dark(#dff3e8,#123524)] !text-ok">Yes</span> : c.email ? <span className="pill">Needs consent</span> : <span className="text-sm text-mut">No email</span>}
-                </td>
-                <td className="border-b border-line px-3 py-2">
-                  <form action={toggleAlert}>
-                    <input type="hidden" name="contactId" value={c.id} />
-                    <input type="hidden" name="alertId" value={a.id} />
-                    <button
-                      role="switch"
-                      aria-checked={a.active}
-                      aria-label={`Alerts for ${a.address}`}
-                      className={`relative inline-flex h-7 w-12 cursor-pointer items-center rounded-full transition-colors ${a.active ? "bg-gold" : "bg-line"}`}
-                    >
-                      <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${a.active ? "translate-x-6" : "translate-x-1"}`} />
-                    </button>
-                  </form>
-                </td>
-              </tr>
-            ))}
+            {shown.map(({ c, a }) => {
+              const ph = c.phone ?? c.homePhone;
+              return (
+                <tr key={a.id} className="bg-card even:bg-[#f6f9fc] hover:bg-[#eaf3fb] dark:even:bg-[#0e1729] dark:hover:bg-[#13203a]">
+                  <td className={td}>Leo Falkovsky</td>
+                  <td className={td}><Link href={`/contacts/${c.id}`} className="text-[#2f8ad8] hover:underline">{c.name}</Link></td>
+                  <td className={`${td} whitespace-nowrap`}>{ph ? <a href={`tel:${ph.replace(/[^\d+]/g, "")}`} className="hover:text-[#2f8ad8]">{ph}</a> : null}</td>
+                  <td className={td}>{type[a.area]}{a.area === "radius" ? ` ${a.radiusKm ?? 1} km` : ""}</td>
+                  <td className={td}><Link href={`/contacts/${c.id}#alerts`} className="text-[#2f8ad8] hover:underline">{a.address}</Link></td>
+                  <td className={`${td} whitespace-nowrap`}>{next(a)}</td>
+                  <td className={td}>{a.frequency === "weekly" ? "Weekly" : "Daily"}</td>
+                  <td className={td}>{canEmail(c) ? <span className="text-[#2e7d32]">Yes</span> : c.email ? <span className="text-[#c77700]">Needs consent</span> : <span className="text-mut">No email</span>}</td>
+                  <td className={td}>
+                    <form action={toggleAlert}>
+                      <input type="hidden" name="contactId" value={c.id} />
+                      <input type="hidden" name="alertId" value={a.id} />
+                      <button role="switch" aria-checked={a.active} aria-label={`Alerts for ${a.address}: ${a.active ? "on" : "off"}. Tap to change.`} className={`font-semibold hover:underline ${a.active ? "text-ink" : "text-[#d9534f]"}`}>
+                        {a.active ? "Yes" : "No"}
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
       {pages > 1 ? (
-        <nav aria-label="Pages" className="mt-3 flex items-center gap-2">
-          {p > 1 ? <Link className="btn" href={link({ page: String(p - 1) })}>Previous</Link> : null}
-          {p < pages ? <Link className="btn" href={link({ page: String(p + 1) })}>Next 100</Link> : null}
+        <nav aria-label="Pages" className="mt-3 flex items-center gap-3 text-[13px]">
+          {p > 1 ? <Link className="font-semibold text-[#2f8ad8] hover:underline" href={link({ page: String(p - 1) })}>Previous {PER_PAGE}</Link> : null}
+          {p < pages ? <Link className="font-semibold text-[#2f8ad8] hover:underline" href={link({ page: String(p + 1) })}>Show {PER_PAGE} More</Link> : null}
         </nav>
       ) : null}
     </section>
