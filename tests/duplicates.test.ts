@@ -9,8 +9,10 @@ describe("duplicates", () => {
 
   it("finds same-name pairs and marks them safe only without conflicting details", () => {
     const g = findDuplicates([
-      c("1", { name: "Anna Petrova", email: "anna@example.com", tags: ["BoldTrail"] }),
-      c("2", { name: "anna petrova", tags: ["LinkedIn"], customFields: { LinkedIn: "https://linkedin.com/in/a" } }),
+      c("1", { name: "Anna Petrova", email: "anna@example.com", tags: ["BoldTrail"], source: "BoldTrail" }),
+      c("2", { name: "anna petrova", tags: ["LinkedIn"], source: "LinkedIn", customFields: { LinkedIn: "https://linkedin.com/in/a" } }),
+      c("5", { name: "Sam Johnson", source: "LinkedIn" }),
+      c("6", { name: "Sam Johnson", source: "LinkedIn" }),
       c("3", { name: "John Smithers", email: "j1@example.com" }),
       c("4", { name: "John Smithers", email: "j2@example.com" }),
     ]);
@@ -19,6 +21,7 @@ describe("duplicates", () => {
     expect(anna.safe).toBe(true);
     expect(anna.contacts[0].id).toBe("1");
     expect(john.safe).toBe(false);
+    expect(g.find((x) => x.contacts.some((k) => k.id === "5"))!.safe).toBe(false);
   });
 
   it("merges tags, fields and consent", () => {

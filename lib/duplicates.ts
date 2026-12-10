@@ -44,7 +44,9 @@ export function findDuplicates(contacts: Contact[]): DuplicateGroup[] {
       // Same name is only "safe" when at most one record has an email/phone, or they all share it.
       const infos = list.map(contactInfo).filter((x) => x.length);
       const distinct = new Set(infos.map((x) => x.join("|")));
-      const safe = reason !== "Same name" || distinct.size <= 1;
+      // Two same-name records from the same platform are usually two different people.
+      const sameSource = new Set(list.map((c) => c.source)).size < list.length;
+      const safe = reason !== "Same name" || (distinct.size <= 1 && !sameSource);
       groups.push({ key: `${reason}:${k}`, reason, contacts: primaryFirst(list), safe });
     }
   };
