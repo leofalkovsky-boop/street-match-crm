@@ -16,33 +16,39 @@ const TABS = [
 
 export function Shell({ active, title, sub, children }: { active: string; title: string; sub?: ReactNode; children: ReactNode }) {
   return (
-    <>
-      <header className="border-b border-line">
-        <div className="mx-auto max-w-[1240px] px-4 pt-6 sm:px-8">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-mut">Street Match CRM</p>
-            <form action="/api/logout" method="post">
-              <button className="text-sm text-mut underline underline-offset-2 hover:text-ink">Sign out</button>
-            </form>
-          </div>
-          <h1 className="mt-1 text-3xl sm:text-4xl">{title}</h1>
-          {sub ? <div className="mt-1 text-mut">{sub}</div> : null}
-          <nav aria-label="CRM sections" className="mt-4 flex gap-1.5 overflow-x-auto pb-3">
-            {TABS.map((t) => (
-              <Link
-                key={t.href}
-                href={t.href}
-                aria-current={active === t.href ? "page" : undefined}
-                className={`btn shrink-0 text-[15px] ${active === t.href ? "!border-ink !bg-ink !text-bg" : ""}`}
-              >
-                {t.label}
-              </Link>
-            ))}
-          </nav>
+    <div className="min-h-screen lg:flex">
+      <aside className="side bg-navy text-[#e9e4d6] lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col">
+        <div className="flex items-center justify-between gap-3 px-4 pt-4 lg:block lg:px-5 lg:pt-7">
+          <Link href="/" className="block">
+            <span className="block font-serif text-[22px] font-semibold leading-tight text-white">Street Match</span>
+            <span className="block text-[11px] uppercase tracking-[0.14em] text-gold">Leo Falkovsky · CRM</span>
+          </Link>
+          <form action="/api/logout" method="post" className="lg:hidden">
+            <button className="min-h-11 px-2 text-sm text-[#c9cfda] underline underline-offset-2">Sign out</button>
+          </form>
         </div>
-      </header>
-      <main className="mx-auto max-w-[1240px] px-4 py-6 sm:px-8">{children}</main>
-    </>
+        <nav aria-label="CRM sections" className="flex gap-1 overflow-x-auto px-3 py-3 lg:mt-5 lg:flex-col lg:overflow-visible lg:py-0">
+          {TABS.map((t) => (
+            <Link key={t.href} href={t.href} aria-current={active === t.href ? "page" : undefined} className="side-link shrink-0">
+              {t.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="mt-auto hidden border-t border-white/10 px-5 py-4 text-[13px] text-[#b9c0cc] lg:block">
+          <p>RE/MAX Hallmark Chay Realty, Brokerage</p>
+          <form action="/api/logout" method="post" className="mt-2">
+            <button className="min-h-11 text-[#e9e4d6] underline underline-offset-2 hover:text-gold">Sign out</button>
+          </form>
+        </div>
+      </aside>
+      <div className="min-w-0 flex-1">
+        <header className="mx-auto max-w-[1280px] px-4 pt-6 sm:px-8 lg:pt-8">
+          <h1 className="text-3xl sm:text-[40px]">{title}</h1>
+          {sub ? <div className="mt-1.5 text-mut">{sub}</div> : null}
+        </header>
+        <main className="mx-auto max-w-[1280px] px-4 py-6 sm:px-8">{children}</main>
+      </div>
+    </div>
   );
 }
 
