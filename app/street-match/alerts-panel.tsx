@@ -45,25 +45,25 @@ export function AlertsPanel({ stats }: { stats: Stats }) {
   }
 
   return (
-    <section className="card mb-8 p-5">
+    <section className="mb-8 overflow-hidden rounded-2xl bg-navy p-6 text-[#e9e4d6] shadow-sm sm:p-8">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="text-2xl">Street Match alerts</h2>
-        <Link href="/contacts?alerts=on" className="text-acc underline underline-offset-2">See enrolled contacts</Link>
+        <h2 className="!text-white text-3xl">Street Match alerts</h2>
+        <Link href="/contacts?alerts=on" className="text-gold underline underline-offset-2">See enrolled contacts</Link>
       </div>
-      <p className="mt-1 max-w-3xl text-[15px] text-mut">
+      <p className="mt-2 max-w-3xl text-[15px] text-[#c9cfda]">
         Enrolled homeowners hear when a home on their street (or within their radius, or in their building) is listed, sells or changes price. Alerts start once
         your MLS® feed is connected, and only go to people with email consent.
       </p>
-      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           [stats.enrolled, "homes enrolled"],
           [stats.sending, "ready to send (consent on file)"],
           [stats.noConsent, "waiting for email consent"],
           [stats.paused, "paused"],
         ].map(([n, l]) => (
-          <div key={l as string} className="rounded-xl bg-soft p-3">
-            <dt className="text-sm text-mut">{l}</dt>
-            <dd className="font-serif text-3xl text-ink">{(n as number).toLocaleString()}</dd>
+          <div key={l as string} className="flex flex-col-reverse rounded-xl border border-white/10 bg-white/5 p-4">
+            <dt className="mt-1 text-sm text-[#c9cfda]">{l}</dt>
+            <dd className="font-serif text-4xl text-gold">{(n as number).toLocaleString()}</dd>
           </div>
         ))}
       </dl>
@@ -73,13 +73,13 @@ export function AlertsPanel({ stats }: { stats: Stats }) {
             {pending ? "Enrolling…" : `Enroll everyone with an address (${stats.withAddressNotEnrolled.toLocaleString()})`}
           </button>
         </form>
-        <label className="btn cursor-pointer">
-          Import AgentLocator Street Match list
+        <label className="btn cursor-pointer !border-white/20 !bg-transparent !text-[#e9e4d6] hover:!border-gold">
+          Import a Street Match list
           <input type="file" accept=".psv,.txt,.csv" className="sr-only" onChange={(e) => e.target.files?.[0] && importFile(e.target.files[0])} />
         </label>
       </div>
-      {msg ? <p role="status" className="mt-2 text-ok">{msg}</p> : null}
-      {imp ? <p role="status" className="mt-2">{imp}</p> : null}
+      {msg ? <p role="status" className="mt-3 text-gold">{msg}</p> : null}
+      {imp ? <p role="status" className="mt-3">{imp}</p> : null}
     </section>
   );
 }

@@ -6,7 +6,8 @@ import { Shell } from "@/components/Shell";
 import { MatchMap } from "./map";
 import { AlertsPanel } from "./alerts-panel";
 import { canEmail } from "@/lib/email/send";
-import { toggleAlert } from "@/lib/alert-actions";
+import { confirmCallTasks, toggleAlert } from "@/lib/alert-actions";
+import { HomesMap } from "./homes-map";
 
 const money = (n?: number) => (n ? "$" + Math.round(n).toLocaleString("en-CA") : "");
 
@@ -33,6 +34,13 @@ export default async function StreetMatchPage({ searchParams }: PageProps<"/stre
   return (
     <Shell active="/street-match" title="Street Match" sub="Contacts who live near a new listing: your best reason to call today.">
       <AlertsPanel stats={stats} />
+      <section className="mb-8">
+        <HomesMap
+          homes={enrolled
+            .filter(({ a }) => a.lat != null && a.lng != null)
+            .map(({ c, a }) => ({ id: a.id, contactId: c.id, name: c.name, address: a.address, lat: a.lat!, lng: a.lng!, active: a.active, consent: canEmail(c) }))}
+        />
+      </section>
       <AlertList rows={enrolled} q={typeof sp.q === "string" ? sp.q : ""} page={Number(sp.page) || 1} show={typeof sp.show === "string" ? sp.show : "all"} />
       {!selected ? (
         <div className="rounded-2xl border border-dashed border-line p-8 text-center">
@@ -107,7 +115,9 @@ const PER_PAGE = 100;
 function AlertList({ rows, q, page, show }: { rows: { c: import("@/lib/types").Contact; a: import("@/lib/types").HomeAlert }[]; q: string; page: number; show: string }) {
   const term = q.trim().toLowerCase();
   const list = rows
-    .filter(({ c, a }) => (show === "on" ? a.active : show === "paused" ? !a.active : true))
+    .filter(({ c, a }) =>
+      show === "on" ? a.active : show === "paused" ? !a.active : show === "ready" ? a.active && canEmail(c) : show === "consent" ? a.active && !!c.email && !canEmail(c) : show === "noemail" ? !c.email : true,
+    )
     .filter(({ c, a }) => !term || [c.name, c.phone, c.email, a.address].join(" ").toLowerCase().includes(term))
     .sort((x, y) => x.c.name.localeCompare(y.c.name));
   const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
@@ -129,14 +139,25 @@ function AlertList({ rows, q, page, show }: { rows: { c: import("@/lib/types").C
           <label htmlFor="sm-q" className="sr-only">Search the Street Match list</label>
           <input id="sm-q" name="q" defaultValue={q} placeholder="Name, phone or address" className="field w-auto" />
           <select name="show" defaultValue={show} aria-label="Show" className="field w-auto">
-            <option value="all">All</option>
+            <option value="all">All homes</option>
             <option value="on">Active</option>
             <option value="paused">Paused</option>
+            <option value="ready">Ready to send</option>
+            <option value="consent">Has email, needs consent</option>
+            <option value="noemail">No email yet</option>
           </select>
           <button className="btn">Search</button>
         </form>
       </div>
-      <p className="mt-1 text-sm text-mut">{list.length.toLocaleString()} home{list.length === 1 ? "" : "s"}{pages > 1 ? `, page ${p} of ${pages}` : ""}</p>
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-mut">{list.length.toLocaleString()} home{list.length === 1 ? "" : "s"}{pages > 1 ? `, page ${p} of ${pages}` : ""}</p>
+        <form action={confirmCallTasks} className="flex items-center gap-2">
+          {shown.map(({ c, a }) => (a.active && !canEmail(c) ? <input key={a.id} type="hidden" name="contactId" value={c.id} /> : null))}
+          <button className="btn text-sm" title="Adds a call task for each person on this page who hasn't agreed to emails yet">
+            Call to confirm alerts ({new Set(shown.filter(({ c, a }) => a.active && !canEmail(c)).map(({ c }) => c.id)).size})
+          </button>
+        </form>
+      </div>
       <div className="card mt-3 overflow-x-auto">
         <table className="w-full min-w-[860px] border-collapse text-[15px]">
           <thead>
@@ -149,19 +170,33 @@ function AlertList({ rows, q, page, show }: { rows: { c: import("@/lib/types").C
           <tbody>
             {shown.map(({ c, a }) => (
               <tr key={a.id}>
-                <td className="border-b border-line px-3 py-2"><Link href={`/contacts/${c.id}`} className="font-semibold text-acc">{c.name}</Link></td>
-                <td className="border-b border-line px-3 py-2 whitespace-nowrap">{c.phone ?? c.homePhone ?? <span className="text-mut">–</span>}</td>
-                <td className="border-b border-line px-3 py-2">{type[a.area]}{a.area === "radius" ? ` ${a.radiusKm ?? 1} km` : ""}</td>
+                <td className="border-b border-line px-3 py-2">
+                  <span className="flex items-center gap-2.5">
+                    <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-navy text-[12px] font-semibold text-gold">
+                      {c.name.split(/[\s&]+/).filter((w) => /^[A-Za-z]/.test(w)).slice(0, 2).map((w) => w[0].toUpperCase()).join("")}
+                    </span>
+                    <Link href={`/contacts/${c.id}`} className="font-semibold text-acc">{c.name}</Link>
+                  </span>
+                </td>
+                <td className="border-b border-line px-3 py-2 whitespace-nowrap">{c.phone ?? c.homePhone ? <a href={`tel:${(c.phone ?? c.homePhone)!.replace(/[^\d+]/g, "")}`} className="text-acc">{c.phone ?? c.homePhone}</a> : <span className="text-mut">–</span>}</td>
+                <td className="border-b border-line px-3 py-2"><span className="pill !bg-soft !text-ink">{type[a.area]}{a.area === "radius" ? ` ${a.radiusKm ?? 1} km` : ""}</span></td>
                 <td className="border-b border-line px-3 py-2">{a.address}</td>
                 <td className="border-b border-line px-3 py-2 whitespace-nowrap">{next(a)}</td>
                 <td className="border-b border-line px-3 py-2">{a.frequency === "weekly" ? "Weekly" : "Daily"}</td>
-                <td className="border-b border-line px-3 py-2">{canEmail(c) ? "Yes" : <span className="text-mut">{c.email ? "Not yet" : "No email"}</span>}</td>
+                <td className="border-b border-line px-3 py-2">
+                  {canEmail(c) ? <span className="pill !bg-[light-dark(#dff3e8,#123524)] !text-ok">Yes</span> : c.email ? <span className="pill">Needs consent</span> : <span className="text-sm text-mut">No email</span>}
+                </td>
                 <td className="border-b border-line px-3 py-2">
                   <form action={toggleAlert}>
                     <input type="hidden" name="contactId" value={c.id} />
                     <input type="hidden" name="alertId" value={a.id} />
-                    <button className={`pill cursor-pointer ${a.active ? "" : "!bg-soft !text-mut"}`} aria-label={`${a.active ? "Pause" : "Turn on"} alerts for ${a.address}`}>
-                      {a.active ? "Yes" : "No"}
+                    <button
+                      role="switch"
+                      aria-checked={a.active}
+                      aria-label={`Alerts for ${a.address}`}
+                      className={`relative inline-flex h-7 w-12 cursor-pointer items-center rounded-full transition-colors ${a.active ? "bg-gold" : "bg-line"}`}
+                    >
+                      <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${a.active ? "translate-x-6" : "translate-x-1"}`} />
                     </button>
                   </form>
                 </td>

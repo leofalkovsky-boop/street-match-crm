@@ -80,3 +80,27 @@ export async function enrollWithAddress(_prev: string | null, form: FormData): P
   refresh();
   return n ? `Enrolled ${n.toLocaleString()} contact${n === 1 ? "" : "s"}: same street, daily, new listings, solds and price changes.` : "Everyone with an address is already enrolled.";
 }
+
+/** A call task for each person whose alerts are waiting for consent: Leo confirms by phone and records it. */
+export async function confirmCallTasks(form: FormData) {
+  const store = getStore();
+  const ids = [...new Set(form.getAll("contactId").map(String))].slice(0, 200);
+  const open = new Set((await store.list("tasks")).filter((t) => !t.done && t.title.startsWith("Confirm Street Match alerts")).map((t) => t.contactId));
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  for (const id of ids) {
+    if (open.has(id)) continue;
+    const c = await store.get("contacts", id);
+    if (!c) continue;
+    await store.insert("tasks", {
+      id: newId(),
+      contactId: id,
+      title: `Confirm Street Match alerts with ${c.name.split(/[\s&]/)[0] || "them"}`,
+      kind: "Call",
+      due: today,
+      notes: "Ask if they'd like to keep getting alerts about homes listed, sold or reduced near them. If yes, record email consent on their contact page.",
+      done: false,
+      createdAt: nowIso(),
+    });
+  }
+  refresh();
+}
