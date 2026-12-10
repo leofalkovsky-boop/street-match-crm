@@ -1,6 +1,7 @@
 import "server-only";
 import { getStore } from "@/lib/db";
 import { newId, nowIso } from "@/lib/db/store";
+import { todayToronto, addDays } from "@/lib/dates";
 import type { Contact, Listing } from "@/lib/types";
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
@@ -47,6 +48,24 @@ export async function loadSampleData() {
       sample: true,
     });
   }
+  const byName = new Map((await store.list("contacts")).filter((c) => c.sample).map((c) => [c.name, c.id]));
+  const t = todayToronto();
+  const deal = (name: string, side: "Buyer" | "Seller", stage: string, address: string, price: number, close?: string, mortgage = "Not discussed") =>
+    store.insert("deals", {
+      id: newId(), contactId: byName.get(name)!, side, stage: stage as never, address, price, commissionPct: 2.5, closeDate: close,
+      docs: {}, mortgage: mortgage as never, createdAt: nowIso(),
+    });
+  await deal("Priya Nair", "Buyer", "Active", "Looking: Innisfil, 3 bed", 750_000, undefined, "Pre-approval");
+  await deal("Omar Haddad", "Seller", "Appointment", "61 Sample Blvd, Barrie", 820_000);
+  await deal("Sarah Chen", "Seller", "Conditional", "12 Sample Cres, Barrie", 915_000, addDays(t, 12));
+  const task = (name: string, title: string, kind: string, due: string, time?: string) =>
+    store.insert("tasks", { id: newId(), contactId: byName.get(name), title, kind: kind as never, due, time, done: false, createdAt: nowIso() });
+  await task("Priya Nair", "Send Innisfil listings under $775K", "Email", t);
+  await task("Omar Haddad", "Listing appointment: bring CMA", "Meeting", t, "16:30");
+  await task("Sarah Chen", "Confirm financing condition waived", "Call", addDays(t, -1));
+  await task("Tom Kowalski", "Home anniversary check-in", "Call", addDays(t, 3));
+  await store.insert("activities", { id: newId(), contactId: byName.get("Sarah Chen")!, kind: "Call", note: "Buyer's lender needs 2 more days for appraisal. Sarah is fine with extending.", date: addDays(t, -2), createdAt: nowIso() });
+
   for (const [address, city, postal, lat, lng, price, beds, baths, ago] of LISTINGS) {
     const l: Listing = { id: newId(), address, city, postal, lat, lng, price, beds, baths, status: "active", listedAt: daysAgo(ago), source: "sample" };
     await store.insert("listings", l);
@@ -63,6 +82,9 @@ export async function removeSampleData() {
     await store.remove("conversations", conv.id);
   }
   for (const m of await store.list("street_matches")) if (ids.has(m.contactId)) await store.remove("street_matches", m.id);
+  for (const x of await store.list("tasks")) if (x.contactId && ids.has(x.contactId)) await store.remove("tasks", x.id);
+  for (const x of await store.list("deals")) if (ids.has(x.contactId)) await store.remove("deals", x.id);
+  for (const x of await store.list("activities")) if (ids.has(x.contactId)) await store.remove("activities", x.id);
   for (const c of sampleContacts) await store.remove("contacts", c.id);
   for (const l of await store.list("listings", { source: "sample" })) await store.remove("listings", l.id);
 }

@@ -1,4 +1,4 @@
-import type { Contact, Conversation, Listing, Message, Settings, StreetMatch } from "@/lib/types";
+import type { Activity, Contact, Conversation, Deal, Listing, Message, Settings, StreetMatch, Task } from "@/lib/types";
 
 export interface Collections {
   contacts: Contact;
@@ -6,6 +6,9 @@ export interface Collections {
   street_matches: StreetMatch;
   conversations: Conversation;
   messages: Message;
+  tasks: Task;
+  deals: Deal;
+  activities: Activity;
 }
 export type CollectionName = keyof Collections;
 

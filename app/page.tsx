@@ -1,45 +1,66 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { getStore } from "@/lib/db";
-import { AiPill, ScorePill, Shell, channelName, when } from "@/components/Shell";
+import { addDays, daysSince, fmtDay, money, todayToronto } from "@/lib/dates";
+import { Shell } from "@/components/Shell";
+import { NewTaskForm, TaskRow } from "@/components/Tasks";
+import type { Task } from "@/lib/types";
 
-export default async function Inbox() {
+export default async function TodayPage() {
   await connection();
   const store = getStore();
-  const [convs, contacts, messages, settings] = await Promise.all([
-    store.list("conversations"),
+  const [tasks, contacts, convs, matches, listings, deals] = await Promise.all([
+    store.list("tasks"),
     store.list("contacts"),
-    store.list("messages"),
-    store.getSettings(),
+    store.list("conversations"),
+    store.list("street_matches"),
+    store.list("listings"),
+    store.list("deals"),
   ]);
+  const t = todayToronto();
   const byContact = new Map(contacts.map((c) => [c.id, c]));
-  const rows = convs
-    .map((c) => {
-      const msgs = messages.filter((m) => m.conversationId === c.id && m.author !== "system").sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-      return { conv: c, contact: byContact.get(c.contactId), last: msgs.at(-1) };
-    })
-    .filter((r) => r.contact)
-    .sort((a, b) => {
-      const rank = (s: string) => (s === "handed_off" ? 0 : 1);
-      return rank(a.conv.aiStatus) - rank(b.conv.aiStatus) || b.conv.updatedAt.localeCompare(a.conv.updatedAt);
-    });
-  const needYou = rows.filter((r) => r.conv.aiStatus === "handed_off").length;
-  const hot = contacts.filter((c) => c.score === "hot").length;
-  const live = process.env.LIVE_SENDING === "true";
-  const ai = process.env.ANTHROPIC_API_KEY ? "Claude" : "demo mode";
+  const order = (a: Task, b: Task) => (a.due ?? "9").localeCompare(b.due ?? "9") || (a.time ?? "").localeCompare(b.time ?? "");
+  const open = tasks.filter((x) => !x.done);
+  const overdue = open.filter((x) => x.due && x.due < t).sort(order);
+  const today = open.filter((x) => x.due === t).sort(order);
+  const week = open.filter((x) => x.due && x.due > t && x.due <= addDays(t, 7)).sort(order);
+  const undated = open.filter((x) => !x.due);
+  const doneToday = tasks.filter((x) => x.done && x.doneAt === t);
+
+  const needYou = convs.filter((c) => c.aiStatus === "handed_off").map((c) => ({ conv: c, contact: byContact.get(c.contactId) })).filter((x) => x.contact);
+  const freshMatches = matches
+    .filter((m) => !m.contactedAt && !m.dismissedAt && daysSince(m.createdAt) <= 7)
+    .map((m) => ({ m, contact: byContact.get(m.contactId), listing: listings.find((l) => l.id === m.listingId) }))
+    .filter((x) => x.contact && x.listing)
+    .sort((a, b) => a.m.distanceMi - b.m.distanceMi)
+    .slice(0, 6);
+  const stale = contacts
+    .filter((c) => ["New lead", "Active buyer", "Active seller"].includes(c.stage) && daysSince(c.lastContactedAt ?? c.createdAt) > 14 && !c.unsubscribedAt)
+    .slice(0, 6);
+  const closingSoon = deals
+    .filter((d) => d.closeDate && d.closeDate >= t && d.closeDate <= addDays(t, 14) && !["Closed", "Lost"].includes(d.stage))
+    .map((d) => ({ d, contact: byContact.get(d.contactId) }));
+  const birthdays = contacts.filter((c) => c.birthday && c.birthday.slice(5) === t.slice(5));
+  const newLeads = contacts.filter((c) => daysSince(c.createdAt) <= 7 && c.source !== "Sample").length;
+
+  const section = (title: string, list: Task[]) =>
+    list.length ? (
+      <>
+        <h3 className="mt-5 font-sans text-sm font-semibold text-mut">{title} ({list.length})</h3>
+        <ul>{list.map((x) => <TaskRow key={x.id} task={x} contact={x.contactId ? byContact.get(x.contactId) : undefined} />)}</ul>
+      </>
+    ) : null;
+
+  const dateLine = new Date().toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric", timeZone: "America/Toronto" });
 
   return (
-    <Shell
-      active="/"
-      title="Inbox"
-      sub={`${settings.assistantName} is ${settings.assistantEnabled ? "on" : "off"} (${ai}) · ${live ? "messages send for real" : "test mode: nothing is sent to real people"}`}
-    >
+    <Shell active="/" title="Today" sub={`${dateLine} · ${today.length + overdue.length} to do`}>
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          [needYou, "need you now", needYou ? "text-bad" : ""],
-          [hot, "hot leads", ""],
-          [rows.filter((r) => r.conv.aiStatus === "active").length, `${settings.assistantName} is handling`, ""],
-          [contacts.length, "contacts", ""],
+          [needYou.length, "leads waiting for you", needYou.length ? "text-bad" : ""],
+          [overdue.length, "overdue", overdue.length ? "text-bad" : ""],
+          [today.length, "due today", ""],
+          [newLeads, "new leads this week", ""],
         ].map(([n, l, tone]) => (
           <div key={String(l)} className="rounded-2xl bg-soft p-4">
             <div className={`font-serif text-4xl leading-none ${tone}`}>{n}</div>
@@ -48,35 +69,102 @@ export default async function Inbox() {
         ))}
       </div>
 
-      {rows.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line p-8 text-center">
-          <h2 className="text-2xl">No conversations yet</h2>
-          <p className="mt-2 text-mut">
-            When a lead fills in a form or starts a chat on your websites, {settings.assistantName} replies within a minute and the conversation appears here.{" "}
-            <Link href="/try" className="text-acc underline">Try it yourself</Link>.
-          </p>
-        </div>
-      ) : (
-        <ul className="divide-y divide-line border-y border-line">
-          {rows.map(({ conv, contact, last }) => (
-            <li key={conv.id}>
-              <Link href={`/inbox/${conv.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 py-4 hover:bg-soft sm:px-2">
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <b className="truncate">{contact!.name || contact!.phone || contact!.email}</b>
-                  <ScorePill score={contact!.score} />
-                  <AiPill status={conv.aiStatus} />
-                  <span className="text-sm text-mut">{channelName(conv.channel)}</span>
-                </div>
-                <span className="text-sm text-mut">{when(last?.createdAt ?? conv.updatedAt)}</span>
-                <p className="col-span-2 truncate text-[15px] text-mut">
-                  {conv.aiStatus === "handed_off" && conv.handoffReason ? <b className="text-bad">{conv.handoffReason}. </b> : null}
-                  {last ? `${last.direction === "in" ? "" : last.author === "leo" ? "You: " : `${settings.assistantName}: `}${last.body}` : ""}
-                </p>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <section>
+          <h2 className="text-3xl">Your day</h2>
+          {overdue.length + today.length + week.length + undated.length ? (
+            <>
+              {section("Overdue", overdue)}
+              {section("Today", today)}
+              {section("Next 7 days", week)}
+              {section("No date", undated)}
+              {section("Done today", doneToday)}
+            </>
+          ) : (
+            <p className="my-4 rounded-2xl border border-dashed border-line p-6 text-center text-mut">Nothing scheduled. Add a task below, or from any contact.</p>
+          )}
+          <div className="mt-5">
+            <NewTaskForm contacts={[...contacts].sort((a, b) => a.name.localeCompare(b.name))} />
+          </div>
+        </section>
+
+        <aside className="grid content-start gap-8">
+          {needYou.length ? (
+            <section>
+              <h2 className="text-2xl">Waiting for you</h2>
+              <ul className="mt-2 divide-y divide-line border-y border-line">
+                {needYou.map(({ conv, contact }) => (
+                  <li key={conv.id}>
+                    <Link href={`/inbox/${conv.id}`} className="block py-3">
+                      <b>{contact!.name || contact!.phone}</b>
+                      <span className="block text-sm text-bad">{conv.handoffReason}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {freshMatches.length ? (
+            <section>
+              <h2 className="text-2xl">Street Match</h2>
+              <p className="text-sm text-mut">Neighbours of new listings: a great reason to call.</p>
+              <ul className="mt-2 divide-y divide-line border-y border-line">
+                {freshMatches.map(({ m, contact, listing }) => (
+                  <li key={m.id} className="py-3">
+                    <Link href={`/contacts/${contact!.id}`} className="font-semibold text-acc">{contact!.name}</Link>
+                    <span className="block text-sm text-mut">
+                      {m.distanceMi} mi from {listing!.address} · {money(listing!.price)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <Link href="/street-match" className="mt-2 inline-block text-acc">Open Street Match</Link>
+            </section>
+          ) : null}
+
+          {closingSoon.length ? (
+            <section>
+              <h2 className="text-2xl">Closing in the next 2 weeks</h2>
+              <ul className="mt-2 grid gap-2">
+                {closingSoon.map(({ d, contact }) => (
+                  <li key={d.id}>
+                    <Link href={`/pipeline/${d.id}`} className="text-acc">{contact?.name}: {d.address || d.side}</Link>
+                    <span className="block text-sm text-mut">Closes {fmtDay(d.closeDate)} · {d.stage}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {stale.length ? (
+            <section>
+              <h2 className="text-2xl">Active, no contact in 2+ weeks</h2>
+              <ul className="mt-2 grid gap-2">
+                {stale.map((c) => (
+                  <li key={c.id} className="flex items-center justify-between gap-3">
+                    <Link href={`/contacts/${c.id}`} className="text-acc">{c.name}</Link>
+                    {c.phone ? <a className="btn !min-h-9 text-sm" href={`tel:${c.phone}`}>Call</a> : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {birthdays.length ? (
+            <section>
+              <h2 className="text-2xl">Birthdays today</h2>
+              <ul className="mt-2 grid gap-1">
+                {birthdays.map((c) => <li key={c.id}><Link href={`/contacts/${c.id}`} className="text-acc">{c.name}</Link></li>)}
+              </ul>
+            </section>
+          ) : null}
+
+          {!needYou.length && !freshMatches.length && !stale.length && !closingSoon.length && !birthdays.length ? (
+            <p className="text-mut">No one needs extra attention right now.</p>
+          ) : null}
+        </aside>
+      </div>
     </Shell>
   );
 }

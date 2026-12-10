@@ -11,6 +11,9 @@ const empty = (): Data => ({
   street_matches: [],
   conversations: [],
   messages: [],
+  tasks: [],
+  deals: [],
+  activities: [],
   settings: { ...DEFAULT_SETTINGS },
 });
 

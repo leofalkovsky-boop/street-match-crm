@@ -110,6 +110,50 @@ create table messages (
 );
 create index messages_conversation_idx on messages (conversation_id, created_at);
 
+create table tasks (
+  id text primary key,
+  owner_id uuid,
+  contact_id text references contacts (id) on delete cascade,
+  deal_id text,
+  title text not null,
+  kind text not null default 'Follow-up',
+  due date,
+  time text,
+  notes text,
+  done boolean not null default false,
+  done_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index tasks_due_idx on tasks (done, due);
+
+create table deals (
+  id text primary key,
+  owner_id uuid,
+  contact_id text not null references contacts (id) on delete cascade,
+  side text not null check (side in ('Buyer', 'Seller')),
+  address text,
+  price numeric,
+  commission_pct numeric not null default 2.5,
+  stage text not null default 'Lead',
+  close_date date,
+  docs jsonb not null default '{}'::jsonb,
+  mortgage text not null default 'Not discussed',
+  notes text,
+  created_at timestamptz not null default now(),
+  closed_at timestamptz
+);
+
+create table activities (
+  id text primary key,
+  owner_id uuid,
+  contact_id text not null references contacts (id) on delete cascade,
+  kind text not null,
+  note text not null,
+  date date not null,
+  created_at timestamptz not null default now()
+);
+create index activities_contact_idx on activities (contact_id, date);
+
 create table settings (
   id int primary key default 1 check (id = 1),
   data jsonb not null default '{}'::jsonb
@@ -135,4 +179,7 @@ alter table listings enable row level security;
 alter table street_matches enable row level security;
 alter table conversations enable row level security;
 alter table messages enable row level security;
+alter table tasks enable row level security;
+alter table deals enable row level security;
+alter table activities enable row level security;
 alter table settings enable row level security;

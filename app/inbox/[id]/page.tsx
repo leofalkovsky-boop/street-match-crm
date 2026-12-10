@@ -29,7 +29,7 @@ export default async function ConversationPage({ params }: PageProps<"/inbox/[id
 
   return (
     <Shell
-      active="/"
+      active="/inbox"
       title={contact.name || contact.phone || contact.email || "Lead"}
       sub={
         <span className="flex flex-wrap items-center gap-2">

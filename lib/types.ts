@@ -126,3 +126,61 @@ export const DEFAULT_SETTINGS: Settings = {
   assistantEnabled: true,
   timezone: "America/Toronto",
 };
+
+export const TASK_KINDS = ["Call", "Email", "Text", "Showing", "Meeting", "Follow-up", "Other"] as const;
+export type TaskKind = (typeof TASK_KINDS)[number];
+
+export interface Task {
+  id: string;
+  contactId?: string;
+  dealId?: string;
+  title: string;
+  kind: TaskKind;
+  /** YYYY-MM-DD, Toronto date */
+  due?: string;
+  /** HH:MM */
+  time?: string;
+  notes?: string;
+  done: boolean;
+  doneAt?: string;
+  createdAt: string;
+}
+
+export const DEAL_STAGES = ["Lead", "Appointment", "Active", "Offer", "Conditional", "Firm", "Closed"] as const;
+export type DealStage = (typeof DEAL_STAGES)[number] | "Lost";
+export const DOC_STATUSES = ["Not started", "Sent for signature", "Signed", "Not needed"] as const;
+export const MORTGAGE_STATUSES = ["Not discussed", "Pre-approval", "Approved", "Funded", "Elsewhere"] as const;
+
+/** Typical Ontario paperwork; Leo confirms exact forms with his brokerage. */
+export const DEAL_DOCS: Record<"Buyer" | "Seller", string[]> = {
+  Buyer: ["RECO Information Guide acknowledgment", "Buyer Representation Agreement", "FINTRAC identification record", "Agreement of Purchase and Sale", "Confirmation of Co-operation", "Deposit receipt", "Waiver / amendment"],
+  Seller: ["RECO Information Guide acknowledgment", "Listing Agreement", "FINTRAC identification record", "Agreement of Purchase and Sale", "Confirmation of Co-operation", "Deposit receipt", "Waiver / amendment"],
+};
+
+export interface Deal {
+  id: string;
+  contactId: string;
+  side: "Buyer" | "Seller";
+  address?: string;
+  price?: number;
+  /** Leo's commission, percent of price */
+  commissionPct: number;
+  stage: DealStage;
+  closeDate?: string;
+  docs: Record<string, (typeof DOC_STATUSES)[number]>;
+  mortgage: (typeof MORTGAGE_STATUSES)[number];
+  notes?: string;
+  createdAt: string;
+  closedAt?: string;
+}
+
+export const ACTIVITY_KINDS = ["Note", "Call", "Meeting", "Showing", "Email", "Text"] as const;
+export interface Activity {
+  id: string;
+  contactId: string;
+  kind: (typeof ACTIVITY_KINDS)[number];
+  note: string;
+  /** YYYY-MM-DD */
+  date: string;
+  createdAt: string;
+}

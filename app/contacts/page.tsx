@@ -22,7 +22,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
   const sp = await searchParams;
   const q = (typeof sp.q === "string" ? sp.q : "").trim().toLowerCase();
   const store = getStore();
-  const [contacts, convs] = await Promise.all([store.list("contacts"), store.list("conversations")]);
+  const contacts = await store.list("contacts");
   const matching = contacts
     .filter((c) => !q || [c.name, c.email, c.phone, c.address, c.postal, c.company, c.source, c.stage].join(" ").toLowerCase().includes(q))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.name.localeCompare(b.name));
@@ -32,6 +32,9 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
   return (
     <Shell active="/contacts" title="Contacts" sub={`${contacts.length.toLocaleString()} contacts`}>
       <ContactImport />
+      <div className="mb-4">
+        <Link href="/contacts/new" className="btn btn-pri">Add contact</Link>
+      </div>
       <form className="mb-3 flex flex-wrap gap-2" action="/contacts" role="search">
         <label htmlFor="q" className="sr-only">Search contacts</label>
         <input id="q" name="q" type="search" defaultValue={q} placeholder="Search name, street, postal code, email, phone…" className="field max-w-md" />
@@ -60,11 +63,10 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
             </thead>
             <tbody>
               {sorted.map((c) => {
-                const conv = convs.find((v) => v.contactId === c.id);
                 return (
                   <tr key={c.id} className="align-top">
                     <td className="border-b border-line px-2 py-2.5">
-                      {conv ? <Link className="font-semibold text-acc" href={`/inbox/${conv.id}`}>{c.name || "(no name)"}</Link> : <b>{c.name || "(no name)"}</b>}
+                      <Link className="font-semibold text-acc" href={`/contacts/${c.id}`}>{c.name || "(no name)"}</Link>
                       {c.sample ? <span className="pill ml-2">Sample</span> : null}
                       <div className="text-sm text-mut">{c.address}</div>
                     </td>

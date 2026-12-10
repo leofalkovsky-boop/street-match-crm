@@ -2,9 +2,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 const TABS = [
-  { href: "/", label: "Inbox" },
-  { href: "/street-match", label: "Street Match" },
+  { href: "/", label: "Today" },
+  { href: "/inbox", label: "Inbox" },
   { href: "/contacts", label: "Contacts" },
+  { href: "/pipeline", label: "Pipeline" },
+  { href: "/street-match", label: "Street Match" },
   { href: "/try", label: "Try the assistant" },
 ];
 
