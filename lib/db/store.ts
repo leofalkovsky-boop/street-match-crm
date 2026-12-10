@@ -14,6 +14,7 @@ export interface Store {
   list<K extends CollectionName>(col: K, where?: Partial<Collections[K]>): Promise<Collections[K][]>;
   get<K extends CollectionName>(col: K, id: string): Promise<Collections[K] | null>;
   insert<K extends CollectionName>(col: K, row: Collections[K]): Promise<Collections[K]>;
+  insertMany<K extends CollectionName>(col: K, rows: Collections[K][]): Promise<number>;
   update<K extends CollectionName>(col: K, id: string, patch: Partial<Collections[K]>): Promise<Collections[K]>;
   remove<K extends CollectionName>(col: K, id: string): Promise<void>;
   getSettings(): Promise<Settings>;

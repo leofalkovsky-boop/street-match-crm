@@ -29,7 +29,8 @@ Open http://localhost:3000. With no settings, it runs in **test mode**: Ava uses
 | Street Match matching, map, daily digest | `lib/street-match.ts`, `app/street-match/`, `lib/jobs.ts` |
 | Database schema (Supabase + PostGIS) | `supabase/migrations/0001_init.sql` |
 | Password sign-in | `proxy.ts`, `app/login/` |
-| Tests (32) | `tests/` (`npm test`) |
+| Contact import (.vcf from iPhone/Mac, .csv from Gmail, Outlook, CRMs), search | `lib/import/vcard.ts`, `app/contacts/`, `app/api/contacts/import/route.ts` |
+| Tests (42) | `tests/` (`npm test`) |
 
 ## Going live (checklist)
 
@@ -47,4 +48,4 @@ Open http://localhost:3000. With no settings, it runs in **test mode**: Ava uses
 
 ## Still to come (from the build plan)
 
-Pipeline board, home values, buyer listing alerts, drip campaigns, reports and CSV/vCard import from the prototype; Google sign-in; Gmail sending; booking from Google Calendar; the MLS® feed adapter (PropTx / CREA DDF).
+Contact pages with history and tasks, the Today list, pipeline board, home values, buyer listing alerts, drip campaigns and reports from the prototype; Google sign-in; Gmail sending; booking from Google Calendar; the MLS® feed adapter (PropTx / CREA DDF).

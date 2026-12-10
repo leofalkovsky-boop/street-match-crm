@@ -38,6 +38,10 @@ export interface Contact {
   consentDate?: string;
   unsubscribedAt?: string;
   notes?: string;
+  company?: string;
+  birthday?: string;
+  /** Where the address came from; only home/other addresses are used for Street Match. */
+  addressType?: "home" | "other" | "work";
   createdAt: string;
   lastContactedAt?: string;
   sample?: boolean;

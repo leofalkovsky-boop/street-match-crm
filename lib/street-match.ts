@@ -17,7 +17,7 @@ export function matchContacts(listing: Listing, contacts: Contact[], defaultRadi
   if (listing.lat == null || listing.lng == null) return [];
   const here = { lat: listing.lat, lng: listing.lng };
   return contacts
-    .filter((c) => c.lat != null && c.lng != null && !c.unsubscribedAt)
+    .filter((c) => c.lat != null && c.lng != null && !c.unsubscribedAt && c.addressType !== "work")
     .filter((c) => !c.address || norm(c.address) !== norm(listing.address))
     .map((c) => ({ contact: c, distanceMi: milesBetween(here, { lat: c.lat!, lng: c.lng! }) }))
     .filter((m) => m.distanceMi <= (m.contact.matchRadiusMi ?? defaultRadiusMi))

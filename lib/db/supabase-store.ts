@@ -48,6 +48,15 @@ export class SupabaseStore implements Store {
     return fromRow<Collections[K]>(data);
   }
 
+  async insertMany<K extends CollectionName>(col: K, rows: Collections[K][]) {
+    for (let i = 0; i < rows.length; i += 500) {
+      const chunk = rows.slice(i, i + 500).map((r) => ({ ...toRow(r), ...(this.ownerId ? { owner_id: this.ownerId } : {}) }));
+      const { error } = await this.db.from(col).insert(chunk);
+      if (error) throw new Error(`${col}: ${error.message}`);
+    }
+    return rows.length;
+  }
+
   async update<K extends CollectionName>(col: K, id: string, patch: Partial<Collections[K]>) {
     const { data, error } = await this.db.from(col).update(toRow(patch)).eq("id", id).select("*").single();
     if (error) throw new Error(`${col}: ${error.message}`);

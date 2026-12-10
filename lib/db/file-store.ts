@@ -68,6 +68,13 @@ export class FileStore implements Store {
     });
   }
 
+  insertMany<K extends CollectionName>(col: K, rows: Collections[K][]) {
+    return this.write((d) => {
+      (d[col] as Collections[K][]).push(...rows);
+      return rows.length;
+    });
+  }
+
   update<K extends CollectionName>(col: K, id: string, patch: Partial<Collections[K]>) {
     return this.write((d) => {
       const rows = d[col] as Collections[K][];

@@ -53,3 +53,46 @@ export async function geocode(address?: string, postal?: string): Promise<GeoRes
   const c = FSA_CENTRES[fsa(postal)];
   return c ? { lat: c[0], lng: c[1], quality: "approximate" } : null;
 }
+
+/**
+ * Geocode many addresses at once (Geocodio batch: up to 10,000 per request).
+ * Falls back to postal-area centres for anything not found, or when no key is set.
+ */
+export async function geocodeMany(items: { address?: string; postal?: string }[]): Promise<(GeoResult | null)[]> {
+  const key = process.env.GEOCODIO_API_KEY;
+  const results: (GeoResult | null)[] = items.map(() => null);
+  const queries = items.map((i) => [i.address, i.postal].filter(Boolean).join(", "));
+  if (key) {
+    for (let start = 0; start < items.length; start += 1000) {
+      const chunk = queries.slice(start, start + 1000);
+      const idx = chunk.map((q, i) => (q ? i : -1)).filter((i) => i >= 0);
+      if (!idx.length) continue;
+      try {
+        const res = await fetch(`https://api.geocod.io/v1.7/geocode?country=CA&limit=1&api_key=${key}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(idx.map((i) => chunk[i])),
+          signal: AbortSignal.timeout(60_000),
+        });
+        if (!res.ok) continue;
+        const data = (await res.json()) as {
+          results: { response: { results?: { location: { lat: number; lng: number }; accuracy: number; accuracy_type: string }[] } }[];
+        };
+        data.results.forEach((r, j) => {
+          const hit = r.response.results?.[0];
+          if (hit && hit.accuracy >= 0.8) {
+            const exact = ["rooftop", "point", "range_interpolation", "nearest_rooftop_match"].includes(hit.accuracy_type);
+            results[start + idx[j]] = { lat: hit.location.lat, lng: hit.location.lng, quality: exact ? "exact" : "approximate" };
+          }
+        });
+      } catch {
+        // leave these for the fallback
+      }
+    }
+  }
+  return results.map((r, i) => {
+    if (r) return r;
+    const c = FSA_CENTRES[fsa(items[i].postal)];
+    return c ? { lat: c[0], lng: c[1], quality: "approximate" as const } : null;
+  });
+}

@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { getStore } from "@/lib/db";
 import { loadSampleData, removeSampleData } from "@/lib/seed";
 import { ScorePill, Shell, when } from "@/components/Shell";
+import { ContactImport } from "./import";
 
 async function loadSamples() {
   "use server";
@@ -16,15 +17,30 @@ async function removeSamples() {
   revalidatePath("/", "layout");
 }
 
-export default async function ContactsPage() {
+export default async function ContactsPage({ searchParams }: PageProps<"/contacts">) {
   await connection();
+  const sp = await searchParams;
+  const q = (typeof sp.q === "string" ? sp.q : "").trim().toLowerCase();
   const store = getStore();
   const [contacts, convs] = await Promise.all([store.list("contacts"), store.list("conversations")]);
-  const sorted = contacts.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const matching = contacts
+    .filter((c) => !q || [c.name, c.email, c.phone, c.address, c.postal, c.company, c.source, c.stage].join(" ").toLowerCase().includes(q))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.name.localeCompare(b.name));
+  const sorted = matching.slice(0, 200);
   const hasSamples = contacts.some((c) => c.sample);
 
   return (
-    <Shell active="/contacts" title="Contacts" sub={`${contacts.length} contacts`}>
+    <Shell active="/contacts" title="Contacts" sub={`${contacts.length.toLocaleString()} contacts`}>
+      <ContactImport />
+      <form className="mb-3 flex flex-wrap gap-2" action="/contacts" role="search">
+        <label htmlFor="q" className="sr-only">Search contacts</label>
+        <input id="q" name="q" type="search" defaultValue={q} placeholder="Search name, street, postal code, email, phone…" className="field max-w-md" />
+        <button className="btn">Search</button>
+      </form>
+      <p className="mb-3 text-sm text-mut">
+        {q ? `${matching.length.toLocaleString()} match${matching.length === 1 ? "" : "es"}` : `${contacts.length.toLocaleString()} contacts`}
+        {matching.length > sorted.length ? `, showing the first ${sorted.length}. Search to narrow it down.` : ""}
+      </p>
       <form className="mb-4 flex flex-wrap gap-2">
         {hasSamples ? (
           <button formAction={removeSamples} className="btn">Remove sample data</button>

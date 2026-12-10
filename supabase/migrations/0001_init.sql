@@ -30,6 +30,9 @@ create table contacts (
   consent_date timestamptz,
   unsubscribed_at timestamptz,
   notes text,
+  company text,
+  birthday date,
+  address_type text check (address_type in ('home', 'other', 'work')),
   created_at timestamptz not null default now(),
   last_contacted_at timestamptz,
   sample boolean not null default false
@@ -120,6 +123,7 @@ language sql stable as $$
   from contacts c
   where c.location is not null
     and c.unsubscribed_at is null
+    and coalesce(c.address_type, 'home') <> 'work'
     and st_dwithin(c.location, st_setsrid(st_makepoint(p_lng, p_lat), 4326)::geography, p_miles * 1609.344)
   order by 2;
 $$;
