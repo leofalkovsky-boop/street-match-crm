@@ -4,6 +4,8 @@ import { getStore } from "@/lib/db";
 import { matchContacts } from "@/lib/street-match";
 import { Shell } from "@/components/Shell";
 import { MatchMap } from "./map";
+import { AlertsPanel } from "./alerts-panel";
+import { canEmail } from "@/lib/email/send";
 
 const money = (n?: number) => (n ? "$" + Math.round(n).toLocaleString("en-CA") : "");
 
@@ -17,9 +19,19 @@ export default async function StreetMatchPage({ searchParams }: PageProps<"/stre
   const selected = sorted.find((l) => l.id === sp.listing) ?? sorted[0];
   const hits = selected ? matchContacts(selected, contacts, radius).filter((h) => !h.contact.matchRadiusMi || h.distanceMi <= radius) : [];
   const first = (n: string) => n.split(" ")[0] || "there";
+  const enrolled = contacts.flatMap((c) => (c.homeAlerts ?? []).map((a) => ({ c, a })));
+  const stats = {
+    enrolled: enrolled.length,
+    active: enrolled.filter((x) => x.a.active).length,
+    sending: enrolled.filter((x) => x.a.active && canEmail(x.c)).length,
+    noConsent: enrolled.filter((x) => x.a.active && !canEmail(x.c)).length,
+    paused: enrolled.filter((x) => !x.a.active).length,
+    withAddressNotEnrolled: contacts.filter((c) => c.address && c.addressType !== "work" && !c.unsubscribedAt && !c.homeAlerts?.length).length,
+  };
 
   return (
     <Shell active="/street-match" title="Street Match" sub="Contacts who live near a new listing: your best reason to call today.">
+      <AlertsPanel stats={stats} />
       {!selected ? (
         <div className="rounded-2xl border border-dashed border-line p-8 text-center">
           <h2 className="text-2xl">No listings yet</h2>

@@ -75,8 +75,33 @@ export interface Contact {
   sellerInfo?: SellerInfo;
   /** Leo's own fields: name → value. */
   customFields?: Record<string, string>;
+  /** Street Match alerts: tell this person when homes near theirs list, sell or change price. */
+  homeAlerts?: HomeAlert[];
   /** Id in the system the contact came from (e.g. AgentLocator), so a re-import doesn't duplicate. */
   externalId?: string;
+}
+
+export const ALERT_EVENTS = ["new", "sold", "price"] as const;
+export type AlertEvent = (typeof ALERT_EVENTS)[number];
+export const ALERT_EVENT_LABELS: Record<AlertEvent, string> = { new: "New listings", sold: "Solds", price: "Price changes" };
+
+export interface HomeAlert {
+  id: string;
+  /** The home being watched (usually theirs) */
+  address: string;
+  postal?: string;
+  lat?: number;
+  lng?: number;
+  /** street: same street and city · radius: within radiusKm · building: same building (condos) */
+  area: "street" | "radius" | "building";
+  radiusKm?: number;
+  frequency: "daily" | "weekly";
+  events: AlertEvent[];
+  active: boolean;
+  /** Where the enrollment came from, e.g. "AgentLocator" */
+  source?: string;
+  lastSentAt?: string;
+  createdAt: string;
 }
 
 export interface AdditionalContact {
@@ -138,6 +163,11 @@ export interface Listing {
   status: "active" | "sold" | "terminated";
   listedAt: string;
   source: "feed" | "manual" | "sample";
+  /** Set by the MLS feed, for Street Match sold and price-change alerts */
+  soldAt?: string;
+  soldPrice?: number;
+  previousPrice?: number;
+  priceChangedAt?: string;
 }
 
 export interface StreetMatch {

@@ -13,10 +13,11 @@ export interface ContactFilter {
   score?: string;
   leadType?: string;
   tasks?: string; // "open" | "overdue"
+  alerts?: string; // "on" | "off" (Street Match alerts)
   sort?: SortKey;
 }
 
-const FILTER_KEYS = ["q", "stage", "source", "tag", "priority", "score", "leadType", "tasks", "sort"] as const;
+const FILTER_KEYS = ["q", "stage", "source", "tag", "priority", "score", "leadType", "tasks", "alerts", "sort"] as const;
 
 export function filterFromParams(sp: Record<string, string | string[] | undefined> | URLSearchParams): ContactFilter {
   const get = (k: string) => {
@@ -70,6 +71,8 @@ export function applyFilter(contacts: Contact[], f: ContactFilter, counts: Map<s
     if (f.priority === "any" ? !c.priority : f.priority && String(c.priority ?? "") !== f.priority) return false;
     if (f.tasks === "open" && !counts.get(c.id)?.open) return false;
     if (f.tasks === "overdue" && !counts.get(c.id)?.overdue) return false;
+    if (f.alerts === "on" && !c.homeAlerts?.some((a) => a.active)) return false;
+    if (f.alerts === "off" && c.homeAlerts?.some((a) => a.active)) return false;
     return true;
   });
   const by: Record<SortKey, (a: Contact, b: Contact) => number> = {

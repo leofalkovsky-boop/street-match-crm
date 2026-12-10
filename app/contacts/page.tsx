@@ -30,6 +30,7 @@ const PINS: [string, string][] = [
   ["score=warm", "Warm"],
   ["score=nurture", "Nurture"],
   ["tasks=overdue", "Overdue tasks"],
+  ["alerts=on", "Street Match"],
 ];
 
 export default async function ContactsPage({ searchParams }: PageProps<"/contacts">) {
@@ -71,6 +72,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
           <summary className="btn cursor-pointer list-none">Import contacts</summary>
           <div className="mt-3"><ContactImport /></div>
         </details>
+        <Link href="/contacts/duplicates" className="btn">Find duplicates</Link>
         <form>
           {hasSamples ? <button formAction={removeSamples} className="btn">Remove sample data</button> : contacts.length ? null : <button formAction={loadSamples} className="btn">Load sample data</button>}
         </form>
@@ -101,6 +103,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
         <Select name="score" label="Score" value={f.score} options={["hot", "warm", "nurture", "unknown"]} />
         <Select name="priority" label="Priority" value={f.priority} options={["1", "2", "3", "any"]} labels={{ 1: "1st", 2: "2nd", 3: "3rd", any: "Any priority" }} />
         <Select name="tasks" label="Tasks" value={f.tasks} options={["open", "overdue"]} labels={{ open: "Has open tasks", overdue: "Has overdue tasks" }} />
+        <Select name="alerts" label="Street Match" value={f.alerts} options={["on", "off"]} labels={{ on: "Alerts on", off: "Not enrolled" }} />
         <select name="sort" aria-label="Sort" defaultValue={f.sort ?? "newest"} className="field w-auto">
           {Object.entries(SORTS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>

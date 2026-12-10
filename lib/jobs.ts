@@ -88,10 +88,57 @@ export async function runFollowUps() {
   return sent;
 }
 
+/**
+ * Street Match alerts to homeowners: what listed, sold or changed price near them since their last alert.
+ * Only to contacts with email consent who haven't unsubscribed (CASL); nothing is sent unless LIVE_SENDING=true.
+ */
+export async function runHomeAlerts(now = new Date()) {
+  const store = getStore();
+  const s = await store.getSettings();
+  const listings = await store.list("listings");
+  if (!listings.some((l) => l.source === "feed")) return { sent: 0, reason: "No MLS feed yet" };
+  const { eventsFor, isDue, alertEmailText } = await import("@/lib/home-alerts");
+  const { canEmail } = await import("@/lib/email/send");
+  const { sendEmail } = await import("@/lib/channels");
+  const { unsubscribeUrl } = await import("@/lib/email/unsubscribe");
+  let sent = 0;
+  for (const c of await store.list("contacts")) {
+    if (!c.homeAlerts?.some((a) => a.active) || !canEmail(c)) continue;
+    let changed = false;
+    const alerts = [];
+    for (const a of c.homeAlerts) {
+      if (!isDue(a, now)) {
+        alerts.push(a);
+        continue;
+      }
+      const since = a.lastSentAt ?? new Date(now.getTime() - (a.frequency === "weekly" ? 7 : 1) * DAY).toISOString();
+      const items = eventsFor(a, listings, since);
+      if (!items.length) {
+        alerts.push(a);
+        continue;
+      }
+      const { subject, body } = alertEmailText(c, a, items, s.agentName);
+      const footer = `\n\n--\n${s.agentName}, ${s.agentTitle}\n${s.brokerage}${s.mailingAddress ? `\n${s.mailingAddress}` : ""}\n${s.agentEmail}\nStop these alerts: ${unsubscribeUrl(c.id)}`;
+      const r = await sendEmail(c.email!, subject, body + footer, s);
+      if (r.status === "failed") {
+        alerts.push(a);
+        continue;
+      }
+      sent++;
+      changed = true;
+      alerts.push({ ...a, lastSentAt: now.toISOString() });
+      await store.insert("activities", { id: newId(), contactId: c.id, kind: "Email", note: `${r.status === "simulated" ? "[Test mode, not sent] " : ""}Street Match alert: ${subject}`, date: now.toISOString().slice(0, 10), createdAt: nowIso() });
+    }
+    if (changed) await store.update("contacts", c.id, { homeAlerts: alerts });
+  }
+  return { sent };
+}
+
 export async function runScheduled() {
   return {
     queuedSent: await flushQueued(),
     followUps: await runFollowUps(),
     newMatches: (await runStreetMatch()).length,
+    homeAlerts: await runHomeAlerts(),
   };
 }

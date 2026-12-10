@@ -29,6 +29,8 @@ export interface ImportedContact {
   title?: string;
   /** Id in the old CRM */
   externalId?: string;
+  /** Other columns worth keeping, shown as custom fields */
+  extraFields?: Record<string, string>;
 }
 
 export interface ImportSummary {
@@ -255,8 +257,15 @@ export function parseRows(rows: string[][]): ImportedContact[] {
     last: col("last name", "family name", "surname", "lastname"),
     name: h.indexOf("name") >= 0 ? h.indexOf("name") : col("full name", "display name", "contact name"),
     email: col("e-mail 1 - value", "email address", "e-mail address", "email", "e-mail"),
-    phone: col("mobile phone", "cell", "phone 1 - value", "phone number", "mobile", "phone"),
+    phone: col("mobile phone", "cell", "phone 1 - value", "phone number", "mobile", "phone", "home"),
     street: col("home street", "street", "address 1 - street", "address"),
+    number: exact("number", "street number", "house number", "civic number"),
+    suite: exact("suite", "unit", "apt", "apartment"),
+    province: exact("province", "state", "home state", "address 1 - region"),
+    salutation: exact("salutation"),
+    email2: exact("email2", "email 2", "e-mail 2 - value", "second email"),
+    homeType: exact("housetype", "house type", "home type", "property type"),
+    group: exact("group", "groups"),
     city: exact("home city", "city", "address 1 - city"),
     postal: col("home postal code", "postal", "zip", "address 1 - postal code"),
     company: col("company", "organization 1 - name", "organization"),
@@ -266,7 +275,7 @@ export function parseRows(rows: string[][]): ImportedContact[] {
     title: exact("position", "job title", "title"),
     source: exact("source", "lead source", "reg source", "registration source"),
     leadType: exact("lead type", "type"),
-    pipeline: exact("pipeline", "status", "stage", "pipeline status"),
+    pipeline: exact("pipeline", "status", "stage", "pipeline status", "relationship"),
     tags: exact("tags", "tag"),
     description: exact("lead description", "description"),
     notes: exact("notes", "note"),
@@ -277,8 +286,12 @@ export function parseRows(rows: string[][]): ImportedContact[] {
   };
   const g = (r: string[], i: number) => (i >= 0 ? (r[i] ?? "").trim() : "");
   return R.slice(1).map((r) => {
-    const name = g(r, ix.name) || [g(r, ix.first), g(r, ix.last)].filter(Boolean).join(" ");
-    const street = g(r, ix.street);
+    // Without a first name, a salutation ("Mr. & Mrs. Lee") reads better than a bare surname.
+    const name = g(r, ix.name) || (!g(r, ix.first) && g(r, ix.salutation) ? g(r, ix.salutation) : [g(r, ix.first), g(r, ix.last)].filter(Boolean).join(" "));
+    const streetOnly = g(r, ix.street);
+    const num = g(r, ix.number);
+    const suite = g(r, ix.suite);
+    const street = streetOnly && num && !streetOnly.startsWith(num) ? `${suite ? `${suite}-` : ""}${num} ${streetOnly}` : suite && streetOnly ? `${suite}-${streetOnly}` : streetOnly;
     const city = ix.city !== ix.street ? g(r, ix.city) : "";
     const pc = (g(r, ix.postal) || street).toUpperCase().match(CA_POSTAL);
     const c: ImportedContact = { name: name || g(r, ix.company) };
@@ -286,7 +299,8 @@ export function parseRows(rows: string[][]): ImportedContact[] {
     if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) c.email = email;
     const phone = cleanPhone(g(r, ix.phone));
     if (phone) c.phone = phone;
-    if (street) c.address = [street, city && !street.toLowerCase().includes(city.toLowerCase()) ? city : ""].filter(Boolean).join(", ");
+    const prov = g(r, ix.province);
+    if (street) c.address = [street, city && !street.toLowerCase().includes(city.toLowerCase()) ? city : "", prov && prov !== "ON" && prov.length <= 3 ? prov : ""].filter(Boolean).join(", ");
     if (pc) c.postal = `${pc[1]} ${pc[2]}`;
     if (c.address) c.addressType = "other";
     if (city) c.city = city;
@@ -302,10 +316,11 @@ export function parseRows(rows: string[][]): ImportedContact[] {
     if (lt) c.leadType = lt.slice(0, 60);
     const pl = g(r, ix.pipeline);
     if (pl) c.pipeline = pl.slice(0, 60);
-    const tags = g(r, ix.tags)
+    const tags = [g(r, ix.tags), g(r, ix.group)]
+      .join(",")
       .split(/[,;|]/)
       .map((t) => t.trim())
-      .filter(Boolean);
+      .filter((t) => t && !/^none$/i.test(t));
     if (tags.length) c.tags = [...new Set(tags)].slice(0, 30).map((t) => t.slice(0, 40));
     const parts = [
       ["Description", g(r, ix.description)],
@@ -313,6 +328,16 @@ export function parseRows(rows: string[][]): ImportedContact[] {
       ["Call notes", g(r, ix.callNotes)],
       ["Tasks", g(r, ix.tasks)],
     ].filter(([, v]) => v);
+    const extra: Record<string, string> = {};
+    const e2 = g(r, ix.email2).toLowerCase();
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e2) && e2 !== c.email) extra["Second email"] = e2;
+    const ht = g(r, ix.homeType);
+    if (ht) extra["Home type"] = ht.slice(0, 60);
+    if (Object.keys(extra).length) c.extraFields = extra;
+    if (!c.email && extra["Second email"]) {
+      c.email = extra["Second email"];
+      delete extra["Second email"];
+    }
     const ext = g(r, ix.externalId);
     if (ext) c.externalId = ext.slice(0, 80);
     const url = g(r, ix.profileUrl);

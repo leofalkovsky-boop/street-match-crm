@@ -3,6 +3,7 @@ import { getStore } from "@/lib/db";
 import { newId, nowIso } from "@/lib/db/store";
 import { geocodeMany } from "@/lib/geo";
 import type { Activity, Contact, ContactStage } from "@/lib/types";
+import { nameKey } from "@/lib/duplicates";
 
 /**
  * Bulk contact import (protected by proxy.ts). The browser parses the .vcf/.csv and sends
@@ -29,6 +30,7 @@ const Row = z.object({
   profileUrl: z.string().max(300).optional(),
   title: z.string().max(120).optional(),
   externalId: z.string().max(80).optional(),
+  extraFields: z.record(z.string().max(60), z.string().max(300)).optional(),
 });
 const Body = z.object({ source: z.string().trim().min(1).max(40).default("Phone contacts"), contacts: z.array(Row).min(1).max(500) });
 
@@ -55,8 +57,8 @@ export function platformTagFor(source: string) {
   return source.trim().slice(0, 40) || "Imported";
 }
 
-function customFieldsFor(c: { pipeline?: string; profileUrl?: string; title?: string }, source: string) {
-  const f: Record<string, string> = {};
+function customFieldsFor(c: { pipeline?: string; profileUrl?: string; title?: string; extraFields?: Record<string, string> }, source: string) {
+  const f: Record<string, string> = { ...(c.extraFields ?? {}) };
   if (c.pipeline) f[`${source} status`] = c.pipeline;
   if (c.profileUrl) f[/linkedin\.com/i.test(c.profileUrl) ? "LinkedIn" : "Profile"] = c.profileUrl;
   if (c.title) f["Job title"] = c.title;
@@ -81,6 +83,10 @@ export async function POST(req: Request) {
     if (digits(c.phone).length >= 10) have.set(digits(c.phone), c);
   }
 
+  const byName = new Map<string, Contact>();
+  for (const c of existing) if (nameKey(c.name) && !byName.has(nameKey(c.name))) byName.set(nameKey(c.name), c);
+  const patches = new Map<string, Partial<Contact>>();
+
   // Someone already in the CRM is kept as one contact; they just gain this platform's tag.
   const alsoTagged = new Map<string, Contact>();
   const fresh = parsed.data.contacts.filter((c) => {
@@ -93,10 +99,34 @@ export async function POST(req: Request) {
       if (match && !(match.tags ?? []).includes(platformTag)) alsoTagged.set(match.id, match);
       return false;
     }
+    // Same name, and no conflicting email or phone: the same person, so fill in what's missing.
+    const named = byName.get(nameKey(c.name));
+    if (named) {
+      const clash = (c.email && named.email && c.email.toLowerCase() !== named.email.toLowerCase()) || (digits(c.phone).length >= 10 && digits(named.phone).length >= 10 && digits(c.phone) !== digits(named.phone));
+      if (!clash) {
+        const p = patches.get(named.id) ?? {};
+        if (c.email && !named.email && !p.email) p.email = c.email.toLowerCase();
+        if (c.phone && !named.phone && !p.phone) p.phone = c.phone;
+        if (c.address && !named.address && !p.address) Object.assign(p, { address: c.address, postal: c.postal, addressType: c.addressType });
+        patches.set(named.id, p);
+        if (!(named.tags ?? []).includes(platformTag)) alsoTagged.set(named.id, named);
+        keys.forEach((k) => have.set(k, named));
+        return false;
+      }
+    }
     keys.forEach((k) => have.set(k, null));
     return true;
   });
-  for (const c of alsoTagged.values()) await store.update("contacts", c.id, { tags: [...(c.tags ?? []), platformTag] });
+  for (const id of new Set([...alsoTagged.keys(), ...patches.keys()])) {
+    const c = alsoTagged.get(id) ?? existing.find((x) => x.id === id)!;
+    const patch: Partial<Contact> = { ...(patches.get(id) ?? {}) };
+    if (alsoTagged.has(id)) patch.tags = [...(c.tags ?? []), platformTag];
+    if (patch.address) {
+      const [g] = await geocodeMany([{ address: patch.address, postal: patch.postal }]);
+      if (g) Object.assign(patch, { lat: g.lat, lng: g.lng, geoQuality: g.quality });
+    }
+    if (Object.keys(patch).length) await store.update("contacts", id, patch);
+  }
 
   // Only home (or untyped) addresses say where someone lives; work addresses aren't mapped.
   const toLocate = fresh.map((c) => (c.addressType !== "work" ? { address: c.address, postal: c.postal } : {}));

@@ -7,6 +7,9 @@ import { fmtDay, money, short, todayToronto } from "@/lib/dates";
 import { AiPill, PriorityBadge, ScorePill, Shell, channelName, when } from "@/components/Shell";
 import { addAdditionalContact, deleteContactFile, removeAdditionalContact, saveBuyerInfo, saveSellerInfo, setCustomField, togglePin, uploadContactFile } from "@/lib/profile-actions";
 import { priceRange } from "@/lib/contact-filter";
+import { removeAlert, saveAlert, toggleAlert } from "@/lib/alert-actions";
+import { canEmail } from "@/lib/email/send";
+import { ALERT_EVENTS, ALERT_EVENT_LABELS, type HomeAlert } from "@/lib/types";
 import { NewTaskForm, TaskRow } from "@/components/Tasks";
 import { ContactForm } from "../form";
 import { ACTIVITY_KINDS, CALL_OUTCOMES } from "@/lib/types";
@@ -204,6 +207,8 @@ export default async function ContactPage({ params }: PageProps<"/contacts/[id]"
               </div>
             </details>
           </section>
+
+          <AlertsSection contact={contact} />
 
           <Extras contact={contact} files={files} />
 
@@ -478,5 +483,98 @@ function Extras({ contact, files }: { contact: import("@/lib/types").Contact; fi
         </form>
       </section>
     </>
+  );
+}
+
+function AlertForm({ contactId, alert, address }: { contactId: string; alert?: HomeAlert; address?: string }) {
+  return (
+    <form action={saveAlert} className="mt-3 grid gap-3">
+      <input type="hidden" name="contactId" value={contactId} />
+      {alert ? <input type="hidden" name="alertId" value={alert.id} /> : null}
+      <Input name="address" label="Home to watch" value={alert?.address ?? address} required />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="grid gap-1 text-sm font-medium">
+          Area
+          <select name="area" className="field" defaultValue={alert?.area ?? "street"}>
+            <option value="street">Same street</option>
+            <option value="radius">Radius</option>
+            <option value="building">Same building (condo)</option>
+          </select>
+        </label>
+        <Input name="radiusKm" label="Radius in km (if radius)" value={alert?.radiusKm ?? 1} inputMode="decimal" />
+        <label className="grid gap-1 text-sm font-medium">
+          How often
+          <select name="frequency" className="field" defaultValue={alert?.frequency ?? "daily"}>
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+          </select>
+        </label>
+      </div>
+      <fieldset className="flex flex-wrap gap-x-4 gap-y-1 text-[15px]">
+        <legend className="mb-1 text-sm font-medium">Tell them about</legend>
+        {ALERT_EVENTS.map((e) => (
+          <label key={e} className="flex items-center gap-1.5">
+            <input type="checkbox" name="events" value={e} defaultChecked={alert ? alert.events.includes(e) : true} /> {ALERT_EVENT_LABELS[e]}
+          </label>
+        ))}
+      </fieldset>
+      <button className="btn justify-self-start">{alert ? "Save alert" : "Start alerts"}</button>
+    </form>
+  );
+}
+
+function AlertsSection({ contact }: { contact: import("@/lib/types").Contact }) {
+  const alerts = contact.homeAlerts ?? [];
+  const consent = canEmail(contact);
+  const areaText = (a: HomeAlert) => (a.area === "street" ? "same street" : a.area === "building" ? "same building" : `within ${a.radiusKm ?? 1} km`);
+  return (
+    <section>
+      <h2 className="text-2xl">Street Match alerts</h2>
+      {alerts.length && !consent ? (
+        <p className="mt-2 rounded-xl bg-soft p-3 text-[15px]">
+          <b>Waiting for consent.</b> Alerts are set up, but won&apos;t be sent until they&apos;ve agreed to emails from you (edit details → &ldquo;May I email them?&rdquo;).
+        </p>
+      ) : null}
+      {alerts.length ? (
+        <ul className="mt-2 grid gap-3">
+          {alerts.map((a) => (
+            <li key={a.id} className="rounded-xl border border-line p-3 text-[15px]">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <span>
+                  <b>{a.address}</b>
+                  <span className="block text-sm text-mut">
+                    {areaText(a)} · {a.frequency} · {a.events.map((e) => ALERT_EVENT_LABELS[e].toLowerCase()).join(", ")}
+                    {a.source ? ` · from ${a.source}` : ""}
+                  </span>
+                </span>
+                <span className={`pill ${a.active ? "" : "!bg-soft !text-mut"}`}>{a.active ? "On" : "Paused"}</span>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-3 text-sm">
+                <form action={toggleAlert}>
+                  <input type="hidden" name="contactId" value={contact.id} />
+                  <input type="hidden" name="alertId" value={a.id} />
+                  <button className="text-acc underline underline-offset-2">{a.active ? "Pause" : "Turn on"}</button>
+                </form>
+                <details>
+                  <summary className="cursor-pointer text-acc underline underline-offset-2">Edit</summary>
+                  <AlertForm contactId={contact.id} alert={a} />
+                </details>
+                <form action={removeAlert}>
+                  <input type="hidden" name="contactId" value={contact.id} />
+                  <input type="hidden" name="alertId" value={a.id} />
+                  <button className="text-mut hover:text-bad">Remove</button>
+                </form>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-mut">Not enrolled. Let them know when homes near theirs list, sell or change price.</p>
+      )}
+      <details className="mt-2">
+        <summary className="cursor-pointer text-acc">{alerts.length ? "Watch another home" : "Enroll in Street Match"}</summary>
+        <AlertForm contactId={contact.id} address={alerts.length ? "" : contact.address} />
+      </details>
+    </section>
   );
 }
