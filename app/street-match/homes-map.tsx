@@ -11,12 +11,14 @@ const STYLE = {
   sources: {
     base: {
       type: "raster" as const,
-      tiles: ["a", "b", "c", "d"].map((s) => `https://${s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png`),
+      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
       tileSize: 256,
-      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>',
+      maxzoom: 19,
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     },
   },
-  layers: [{ id: "base", type: "raster" as const, source: "base" }],
+  // Muted so the navy and gold markers stand out.
+  layers: [{ id: "base", type: "raster" as const, source: "base", paint: { "raster-saturation": -0.75, "raster-contrast": -0.1, "raster-brightness-min": 0.08 } }],
 };
 
 /** Every enrolled home on a real map. Clusters split apart as you zoom; click a home to open the contact. */
@@ -30,6 +32,8 @@ export function HomesMap({ homes }: { homes: HomePoint[] }) {
     (async () => {
       const maplibregl = await import("maplibre-gl");
       if (cancelled || !el.current) return;
+      // The map's helper runs from its own file (copied to /public on install), as bundlers can't load it.
+      maplibregl.setWorkerUrl("/maplibre-gl-worker.js");
       const lats = homes.map((h) => h.lat).sort((a, b) => a - b);
       const lngs = homes.map((h) => h.lng).sort((a, b) => a - b);
       // Frame the middle 90% so a single far-away home doesn't zoom the map out to the whole country.
