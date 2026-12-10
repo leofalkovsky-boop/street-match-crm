@@ -4,6 +4,7 @@ import { money } from "@/lib/contact-filter";
 import { ago, freshness, type LeadStats, type Touch } from "@/lib/lead-stats";
 import { PriorityBadge } from "@/components/Shell";
 import { StageSelect } from "./stage-select";
+import { mapsUrl } from "@/lib/maps";
 
 /** Coloured letter circles for where a lead came from, like AgentLocator's tag badges. */
 const PLATFORM: Record<string, [string, string]> = {
@@ -48,6 +49,7 @@ export const ICONS = {
   search: "M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zm5-2l4 4",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   plus: "M12 5v14M5 12h14",
+  pin: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
 };
 
 function TouchLine({ icon, label, t, now }: { icon: string; label: string; t: Touch; now: Date }) {
@@ -96,6 +98,11 @@ export function LeadRow({ c, s, now }: { c: Contact; s?: LeadStats; now: Date })
           <Link className="text-[15px] text-ink hover:text-[#2f8ad8] hover:underline" href={`/contacts/${c.id}`}>{c.name || "(no name)"}</Link>
           <PriorityBadge p={c.priority} />
           {c.sample ? <span className="pill ml-2">Sample</span> : null}
+          {c.address ? (
+            <a href={mapsUrl({ address: c.address, postal: c.postal })} target="_blank" rel="noopener noreferrer" className="ml-2 text-[#6b7480] hover:text-[#2f8ad8]" title={`${c.address}: open in Google Maps`} aria-label={`Map of ${c.address}`}>
+              <Icon d={ICONS.pin} />
+            </a>
+          ) : null}
         </div>
         <div className="mt-1 space-y-0.5 text-[13px] text-ink">
           {c.phone ? <a href={`tel:${phone}`} className="flex items-center gap-1.5 hover:text-[#2f8ad8]"><Icon d={ICONS.phone} className="text-[#6b7480]" />{c.phone}</a> : null}

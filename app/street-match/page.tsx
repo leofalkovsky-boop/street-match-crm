@@ -8,6 +8,7 @@ import { AlertsPanel } from "./alerts-panel";
 import { canEmail } from "@/lib/email/send";
 import { confirmCallTasks, toggleAlert } from "@/lib/alert-actions";
 import { HomesMap } from "./homes-map";
+import { earthUrl, mapsUrl } from "@/lib/maps";
 
 const money = (n?: number) => (n ? "$" + Math.round(n).toLocaleString("en-CA") : "");
 
@@ -189,7 +190,13 @@ function AlertList({ rows, q, page, show }: { rows: { c: import("@/lib/types").C
                   <td className={td}><Link href={`/contacts/${c.id}`} className="text-[#2f8ad8] hover:underline">{c.name}</Link></td>
                   <td className={`${td} whitespace-nowrap`}>{ph ? <a href={`tel:${ph.replace(/[^\d+]/g, "")}`} className="hover:text-[#2f8ad8]">{ph}</a> : null}</td>
                   <td className={td}>{type[a.area]}{a.area === "radius" ? ` ${a.radiusKm ?? 1} km` : ""}</td>
-                  <td className={td}><Link href={`/contacts/${c.id}#alerts`} className="text-[#2f8ad8] hover:underline">{a.address}</Link></td>
+                  <td className={td}>
+                    <span className="flex items-center gap-2">
+                      <Link href={`/contacts/${c.id}#alerts`} className="text-[#2f8ad8] hover:underline">{a.address}</Link>
+                      <a href={mapsUrl(a)} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded border border-[#b8c4d0] px-1.5 text-[11px] font-semibold text-[#1f3f63] hover:border-[#2f8ad8] dark:text-ink" title="Open in Google Maps">Map</a>
+                      <a href={earthUrl(a)} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded border border-[#b8c4d0] px-1.5 text-[11px] font-semibold text-[#1f3f63] hover:border-[#2f8ad8] dark:text-ink" title="Open in Google Earth (3D)">Earth</a>
+                    </span>
+                  </td>
                   <td className={`${td} whitespace-nowrap`}>{next(a)}</td>
                   <td className={td}>{a.frequency === "weekly" ? "Weekly" : "Daily"}</td>
                   <td className={td}>{canEmail(c) ? <span className="text-[#2e7d32]">Yes</span> : c.email ? <span className="text-[#c77700]">Needs consent</span> : <span className="text-mut">No email</span>}</td>

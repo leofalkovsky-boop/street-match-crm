@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PropertyMap } from "@/components/PropertyMap";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getStore } from "@/lib/db";
@@ -205,6 +206,11 @@ export default async function ContactPage({ params }: PageProps<"/contacts/[id]"
                   </div>
                 ))}
             </dl>
+            {contact.address ? (
+              <div className="mt-4">
+                <PropertyMap place={{ address: contact.address, postal: contact.postal, lat: contact.lat, lng: contact.lng }} title="Their home" />
+              </div>
+            ) : null}
             {contact.notes ? <p className="mt-3 whitespace-pre-wrap rounded-xl bg-soft p-3 text-[15px]">{contact.notes}</p> : null}
             <details className="mt-3">
               <summary className="cursor-pointer text-acc">Edit details</summary>
@@ -529,12 +535,18 @@ function AlertForm({ contactId, alert, address }: { contactId: string; alert?: H
   );
 }
 
+/** Same street address, ignoring case, commas and the city. */
+const sameHome = (a?: string, b?: string) => {
+  const k = (x?: string) => (x ?? "").toLowerCase().split(",")[0].replace(/[^a-z0-9]/g, "");
+  return !!a && k(a) === k(b);
+};
+
 function AlertsSection({ contact }: { contact: import("@/lib/types").Contact }) {
   const alerts = contact.homeAlerts ?? [];
   const consent = canEmail(contact);
   const areaText = (a: HomeAlert) => (a.area === "street" ? "same street" : a.area === "building" ? "same building" : `within ${a.radiusKm ?? 1} km`);
   return (
-    <section>
+    <section id="alerts" className="scroll-mt-6">
       <h2 className="text-2xl">Street Match alerts</h2>
       {alerts.length && !consent ? (
         <p className="mt-2 rounded-xl bg-soft p-3 text-[15px]">
@@ -571,6 +583,12 @@ function AlertsSection({ contact }: { contact: import("@/lib/types").Contact }) 
                   <button className="text-mut hover:text-bad">Remove</button>
                 </form>
               </div>
+              {sameHome(a.address, contact.address) ? null : (
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-sm text-acc underline underline-offset-2">Map of this home</summary>
+                  <div className="mt-2"><PropertyMap place={{ address: a.address, postal: a.postal, lat: a.lat, lng: a.lng }} height={220} /></div>
+                </details>
+              )}
             </li>
           ))}
         </ul>
