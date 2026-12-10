@@ -100,7 +100,8 @@ export async function POST(req: Request) {
     const p = patches.get(target.id) ?? {};
     const current = p.createdAt ?? target.createdAt;
     // An earlier import may have stored the day only (midnight UTC); a precise time that day replaces it.
-    const dayOnly = current.endsWith("T00:00:00.000Z") && Math.abs(d.getTime() - new Date(current).getTime()) < 36 * 3600 * 1000;
+    const cur = new Date(current);
+    const dayOnly = cur.getUTCHours() === 0 && cur.getUTCMinutes() === 0 && cur.getUTCSeconds() === 0 && Math.abs(d.getTime() - new Date(current).getTime()) < 36 * 3600 * 1000;
     if (d.toISOString() < current || dayOnly) {
       p.createdAt = d.toISOString();
       patches.set(target.id, p);
