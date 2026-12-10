@@ -17,8 +17,12 @@ export function ContactForm({ contact }: { contact?: Contact }) {
       {c ? <input type="hidden" name="id" value={c.id} /> : null}
       {field("name", "Full name", c?.name, "text", { required: "true", autoComplete: "off" })}
       <div className="grid gap-3 sm:grid-cols-2">
-        {field("phone", "Phone", c?.phone, "tel")}
+        {field("phone", "Mobile phone", c?.phone, "tel")}
         {field("email", "Email", c?.email, "email")}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {field("homePhone", "Home phone", c?.homePhone, "tel")}
+        {field("workPhone", "Work phone", c?.workPhone, "tel")}
       </div>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         {field("address", "Home address", c?.address, "text", { placeholder: "12 Sample Cres, Barrie" })}
@@ -50,7 +54,7 @@ export function ContactForm({ contact }: { contact?: Contact }) {
           </select>
         </label>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1 text-sm font-medium">
           Lead type
           <input name="leadType" list="lead-types" defaultValue={c?.leadType ?? ""} className="field" />
@@ -59,7 +63,26 @@ export function ContactForm({ contact }: { contact?: Contact }) {
           </datalist>
         </label>
         {field("city", "City or area", c?.city)}
+        {field("refSource", "Referred by", c?.refSource)}
         {field("timeline", "Timeline", c?.timeline, "text", { placeholder: "Spring 2027" })}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-sm font-medium">
+          Owns or rents
+          <select name="ownsOrRents" className="field" defaultValue={c?.ownsOrRents ?? ""}>
+            <option value="">Unknown</option>
+            <option value="owns">Owns</option>
+            <option value="rents">Rents</option>
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm font-medium">
+          House to sell
+          <select name="houseToSell" className="field" defaultValue={c?.houseToSell ?? ""}>
+            <option value="">Unknown</option>
+            <option value="yes">Yes</option>
+            <option value="no">No</option>
+          </select>
+        </label>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {field("priceMin", "Price from", c?.priceMin != null ? String(c.priceMin) : "", "text", { inputMode: "numeric", placeholder: "600000" })}

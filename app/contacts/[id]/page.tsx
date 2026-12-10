@@ -176,13 +176,19 @@ export default async function ContactPage({ params }: PageProps<"/contacts/[id]"
             <h2 className="text-2xl">Details</h2>
             <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-[15px]">
               {[
-                ["Phone", contact.phone],
+                ["Mobile", contact.phone],
+                ["Home phone", contact.homePhone],
+                ["Work phone", contact.workPhone],
                 ["Email", contact.email],
                 ["Address", [contact.address, contact.postal].filter(Boolean).join(" ")],
                 ["Lead type", contact.leadType],
                 ["Price", priceRange(contact)],
                 ["Area", contact.city],
                 ["Timeline", contact.timeline],
+                ["Owns / rents", contact.ownsOrRents === "owns" ? "Owns" : contact.ownsOrRents === "rents" ? "Rents" : ""],
+                ["House to sell", contact.houseToSell === "yes" ? "Yes" : contact.houseToSell === "no" ? "No" : ""],
+                ["Referred by", contact.refSource],
+                ["Source", contact.source],
                 ["Company", contact.company],
                 ["Birthday", contact.birthday ? fmtDay(contact.birthday) : ""],
                 ["Anniversary", contact.weddingAnniversary ? fmtDay(contact.weddingAnniversary) : ""],

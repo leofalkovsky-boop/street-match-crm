@@ -67,6 +67,11 @@ export async function saveContact(form: FormData) {
     priceMin: num(str(form, "priceMin", 20)),
     priceMax: num(str(form, "priceMax", 20)),
     timeline: str(form, "timeline", 80) || undefined,
+    refSource: str(form, "refSource", 80) || undefined,
+    ownsOrRents: str(form, "ownsOrRents") === "owns" ? "owns" : str(form, "ownsOrRents") === "rents" ? "rents" : undefined,
+    houseToSell: str(form, "houseToSell") === "yes" ? "yes" : str(form, "houseToSell") === "no" ? "no" : undefined,
+    homePhone: str(form, "homePhone", 40) || undefined,
+    workPhone: str(form, "workPhone", 40) || undefined,
   };
   if (form.has("tags")) fields.tags = parseTagList(str(form, "tags", 1000));
   const consent = (k: string) => (["express", "implied", "none"].includes(str(form, k)) ? (str(form, k) as "express" | "implied" | "none") : undefined);

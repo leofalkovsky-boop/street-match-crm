@@ -75,6 +75,12 @@ export interface Contact {
   sellerInfo?: SellerInfo;
   /** Leo's own fields: name → value. */
   customFields?: Record<string, string>;
+  /** Who referred them (AgentLocator's "Ref. Source") */
+  refSource?: string;
+  ownsOrRents?: "owns" | "rents";
+  houseToSell?: "yes" | "no";
+  homePhone?: string;
+  workPhone?: string;
   /** Street Match alerts: tell this person when homes near theirs list, sell or change price. */
   homeAlerts?: HomeAlert[];
   /** Id in the system the contact came from (e.g. AgentLocator), so a re-import doesn't duplicate. */

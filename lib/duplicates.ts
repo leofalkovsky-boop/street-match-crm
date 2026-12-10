@@ -71,7 +71,7 @@ export function mergedFields(primary: Contact, others: Contact[]): Partial<Conta
       if (v != null) (out as Record<string, unknown>)[k] = v;
     }
   };
-  for (const k of ["email", "phone", "address", "postal", "lat", "lng", "geoQuality", "addressType", "city", "company", "birthday", "weddingAnniversary", "leadType", "priceMin", "priceMax", "timeline", "purchasePrice", "purchaseDate", "mortgageBalance", "mortgageRenewal", "lastContactedAt", "sourcePage", "externalId", "priority", "campaignId", "campaignStart"] as const) fill(k);
+  for (const k of ["email", "phone", "address", "postal", "lat", "lng", "geoQuality", "addressType", "city", "company", "birthday", "weddingAnniversary", "leadType", "priceMin", "priceMax", "timeline", "purchasePrice", "purchaseDate", "mortgageBalance", "mortgageRenewal", "lastContactedAt", "sourcePage", "externalId", "priority", "campaignId", "campaignStart", "refSource", "ownsOrRents", "houseToSell", "homePhone", "workPhone"] as const) fill(k);
   const all = [primary, ...others];
   const tags = [...new Set(all.flatMap((c) => c.tags ?? []))];
   if (tags.length) out.tags = tags;

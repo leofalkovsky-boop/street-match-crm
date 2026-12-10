@@ -6,6 +6,7 @@ import { Shell } from "@/components/Shell";
 import { MatchMap } from "./map";
 import { AlertsPanel } from "./alerts-panel";
 import { canEmail } from "@/lib/email/send";
+import { toggleAlert } from "@/lib/alert-actions";
 
 const money = (n?: number) => (n ? "$" + Math.round(n).toLocaleString("en-CA") : "");
 
@@ -32,6 +33,7 @@ export default async function StreetMatchPage({ searchParams }: PageProps<"/stre
   return (
     <Shell active="/street-match" title="Street Match" sub="Contacts who live near a new listing: your best reason to call today.">
       <AlertsPanel stats={stats} />
+      <AlertList rows={enrolled} q={typeof sp.q === "string" ? sp.q : ""} page={Number(sp.page) || 1} show={typeof sp.show === "string" ? sp.show : "all"} />
       {!selected ? (
         <div className="rounded-2xl border border-dashed border-line p-8 text-center">
           <h2 className="text-2xl">No listings yet</h2>
@@ -97,5 +99,83 @@ export default async function StreetMatchPage({ searchParams }: PageProps<"/stre
         </div>
       )}
     </Shell>
+  );
+}
+
+const PER_PAGE = 100;
+
+function AlertList({ rows, q, page, show }: { rows: { c: import("@/lib/types").Contact; a: import("@/lib/types").HomeAlert }[]; q: string; page: number; show: string }) {
+  const term = q.trim().toLowerCase();
+  const list = rows
+    .filter(({ c, a }) => (show === "on" ? a.active : show === "paused" ? !a.active : true))
+    .filter(({ c, a }) => !term || [c.name, c.phone, c.email, a.address].join(" ").toLowerCase().includes(term))
+    .sort((x, y) => x.c.name.localeCompare(y.c.name));
+  const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+  const p = Math.min(Math.max(1, page), pages);
+  const shown = list.slice((p - 1) * PER_PAGE, p * PER_PAGE);
+  const next = (a: import("@/lib/types").HomeAlert) => {
+    if (!a.active) return "Paused";
+    if (!a.lastSentAt) return "Next run";
+    const d = new Date(new Date(a.lastSentAt).getTime() + (a.frequency === "weekly" ? 7 : 1) * 86_400_000);
+    return d.toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "America/Toronto" });
+  };
+  const link = (extra: Record<string, string>) => `/street-match?${new URLSearchParams({ ...(q ? { q } : {}), show, ...extra }).toString()}#list`;
+  const type = { street: "Street", radius: "Radius", building: "Building" } as const;
+  return (
+    <section id="list" className="mb-10">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h2 className="text-2xl">Current Street Match list</h2>
+        <form action="/street-match#list" className="flex flex-wrap gap-2" role="search">
+          <label htmlFor="sm-q" className="sr-only">Search the Street Match list</label>
+          <input id="sm-q" name="q" defaultValue={q} placeholder="Name, phone or address" className="field w-auto" />
+          <select name="show" defaultValue={show} aria-label="Show" className="field w-auto">
+            <option value="all">All</option>
+            <option value="on">Active</option>
+            <option value="paused">Paused</option>
+          </select>
+          <button className="btn">Search</button>
+        </form>
+      </div>
+      <p className="mt-1 text-sm text-mut">{list.length.toLocaleString()} home{list.length === 1 ? "" : "s"}{pages > 1 ? `, page ${p} of ${pages}` : ""}</p>
+      <div className="card mt-3 overflow-x-auto">
+        <table className="w-full min-w-[860px] border-collapse text-[15px]">
+          <thead>
+            <tr className="text-left text-sm text-mut">
+              {["Name", "Phone", "Type", "Address", "Next check", "Frequency", "Email consent", "Active"].map((h) => (
+                <th key={h} className="border-b border-line px-3 py-2.5 font-semibold">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map(({ c, a }) => (
+              <tr key={a.id}>
+                <td className="border-b border-line px-3 py-2"><Link href={`/contacts/${c.id}`} className="font-semibold text-acc">{c.name}</Link></td>
+                <td className="border-b border-line px-3 py-2 whitespace-nowrap">{c.phone ?? c.homePhone ?? <span className="text-mut">–</span>}</td>
+                <td className="border-b border-line px-3 py-2">{type[a.area]}{a.area === "radius" ? ` ${a.radiusKm ?? 1} km` : ""}</td>
+                <td className="border-b border-line px-3 py-2">{a.address}</td>
+                <td className="border-b border-line px-3 py-2 whitespace-nowrap">{next(a)}</td>
+                <td className="border-b border-line px-3 py-2">{a.frequency === "weekly" ? "Weekly" : "Daily"}</td>
+                <td className="border-b border-line px-3 py-2">{canEmail(c) ? "Yes" : <span className="text-mut">{c.email ? "Not yet" : "No email"}</span>}</td>
+                <td className="border-b border-line px-3 py-2">
+                  <form action={toggleAlert}>
+                    <input type="hidden" name="contactId" value={c.id} />
+                    <input type="hidden" name="alertId" value={a.id} />
+                    <button className={`pill cursor-pointer ${a.active ? "" : "!bg-soft !text-mut"}`} aria-label={`${a.active ? "Pause" : "Turn on"} alerts for ${a.address}`}>
+                      {a.active ? "Yes" : "No"}
+                    </button>
+                  </form>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {pages > 1 ? (
+        <nav aria-label="Pages" className="mt-3 flex items-center gap-2">
+          {p > 1 ? <Link className="btn" href={link({ page: String(p - 1) })}>Previous</Link> : null}
+          {p < pages ? <Link className="btn" href={link({ page: String(p + 1) })}>Next 100</Link> : null}
+        </nav>
+      ) : null}
+    </section>
   );
 }
