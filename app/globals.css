@@ -59,6 +59,7 @@ h3 {
   outline-offset: 2px;
 }
 
+@layer components {
 .btn {
   display: inline-flex;
   align-items: center;
@@ -133,4 +134,5 @@ h3 {
   background: var(--acc2);
   color: var(--gold-ink);
   font-weight: 500;
+}
 }

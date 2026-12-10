@@ -79,7 +79,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
       <nav aria-label="Pinned filters" className="mb-3 flex flex-wrap items-center gap-1.5">
         <span className="text-sm text-mut">Pinned:</span>
         {PINS.map(([q, l]) => chip(q, l, q))}
-        {tags.filter((t) => ["AgentLocator", "BoldTrail", "Phone contacts"].includes(t)).map((t) => chip(`tag=${encodeURIComponent(t)}`, t, `t-${t}`))}
+        {tags.filter((t) => ["AgentLocator", "BoldTrail", "LinkedIn", "Facebook", "Phone contacts"].includes(t)).map((t) => chip(`tag=${encodeURIComponent(t)}`, t, `t-${t}`))}
         {saved.map((s) => (
           <span key={s.id} className="inline-flex items-center">
             {chip(s.query, s.name, s.id)}
