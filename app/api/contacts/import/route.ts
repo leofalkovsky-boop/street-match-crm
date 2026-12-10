@@ -65,6 +65,13 @@ function customFieldsFor(c: { pipeline?: string; profileUrl?: string; title?: st
   return Object.keys(f).length ? f : undefined;
 }
 
+/** A date-only value means that day in Toronto, so read it as noon UTC rather than midnight (the evening before). */
+function registeredDate(v?: string) {
+  if (!v) return undefined;
+  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v}T12:00:00Z` : v);
+  return Number.isNaN(d.getTime()) ? undefined : d;
+}
+
 const SIX_MONTHS = 183 * 24 * 3600 * 1000;
 
 const digits = (p?: string) => (p ?? "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
@@ -86,6 +93,19 @@ export async function POST(req: Request) {
   const byName = new Map<string, Contact>();
   for (const c of existing) if (nameKey(c.name) && !byName.has(nameKey(c.name))) byName.set(nameKey(c.name), c);
   const patches = new Map<string, Partial<Contact>>();
+  // A merged contact keeps the earliest sign-up date we know of (e.g. AgentLocator's registration).
+  const keepEarliest = (target: Contact, registeredAt?: string) => {
+    const d = registeredDate(registeredAt);
+    if (!d) return;
+    const p = patches.get(target.id) ?? {};
+    const current = p.createdAt ?? target.createdAt;
+    // An earlier import may have stored the day only (midnight UTC); a precise time that day replaces it.
+    const dayOnly = current.endsWith("T00:00:00.000Z") && Math.abs(d.getTime() - new Date(current).getTime()) < 36 * 3600 * 1000;
+    if (d.toISOString() < current || dayOnly) {
+      p.createdAt = d.toISOString();
+      patches.set(target.id, p);
+    }
+  };
 
   // Someone already in the CRM is kept as one contact; they just gain this platform's tag.
   const alsoTagged = new Map<string, Contact>();
@@ -97,6 +117,7 @@ export async function POST(req: Request) {
     const match = keys.map((k) => have.get(k)).find((v) => v !== undefined);
     if (match !== undefined) {
       if (match && !(match.tags ?? []).includes(platformTag)) alsoTagged.set(match.id, match);
+      if (match) keepEarliest(match, c.registeredAt);
       return false;
     }
     // Same name, and no conflicting email or phone: the same person, so fill in what's missing.
@@ -109,6 +130,7 @@ export async function POST(req: Request) {
         if (c.phone && !named.phone && !p.phone) p.phone = c.phone;
         if (c.address && !named.address && !p.address) Object.assign(p, { address: c.address, postal: c.postal, addressType: c.addressType });
         patches.set(named.id, p);
+        keepEarliest(named, c.registeredAt);
         if (!(named.tags ?? []).includes(platformTag)) alsoTagged.set(named.id, named);
         keys.forEach((k) => have.set(k, named));
         return false;
@@ -135,7 +157,7 @@ export async function POST(req: Request) {
   const now = nowIso();
   const crm = ["AgentLocator", "BoldTrail"].includes(parsed.data.source);
   const rows: Contact[] = fresh.map((c, i) => {
-    const registered = c.registeredAt ? new Date(c.registeredAt) : undefined;
+    const registered = registeredDate(c.registeredAt);
     // CASL: someone who asked about homes gives implied consent for 6 months after the inquiry.
     const recentInquiry = crm && registered && !Number.isNaN(registered.getTime()) && Date.now() - registered.getTime() < SIX_MONTHS;
     return {

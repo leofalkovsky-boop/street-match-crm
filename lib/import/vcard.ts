@@ -309,7 +309,11 @@ export function parseRows(rows: string[][]): ImportedContact[] {
     const bday = toIsoDate(g(r, ix.birthday));
     if (bday && !bday.startsWith("0001") && !bday.startsWith("1900")) c.birthday = bday;
     const reg = g(r, ix.registered);
-    if (reg) c.registeredAt = toIsoDate(reg);
+    if (reg) {
+      // CRM exports give "2026-09-13 15:12:54" in UTC; keep the time so the day is right in Toronto.
+      const full = reg.trim().match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)$/);
+      c.registeredAt = full ? `${full[1]}T${full[2]}Z` : toIsoDate(reg);
+    }
     const src = g(r, ix.source);
     if (src) c.source = src.slice(0, 60);
     const lt = g(r, ix.leadType);
