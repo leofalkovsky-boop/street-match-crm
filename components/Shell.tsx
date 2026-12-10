@@ -7,7 +7,11 @@ const TABS = [
   { href: "/contacts", label: "Contacts" },
   { href: "/pipeline", label: "Pipeline" },
   { href: "/street-match", label: "Street Match" },
-  { href: "/try", label: "Try the assistant" },
+  { href: "/home-values", label: "Home values" },
+  { href: "/campaigns", label: "Campaigns" },
+  { href: "/emails", label: "Emails" },
+  { href: "/reports", label: "Reports" },
+  { href: "/try", label: "Try Ava" },
 ];
 
 export function Shell({ active, title, sub, children }: { active: string; title: string; sub?: ReactNode; children: ReactNode }) {

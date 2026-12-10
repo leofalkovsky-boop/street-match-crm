@@ -14,6 +14,8 @@ const empty = (): Data => ({
   tasks: [],
   deals: [],
   activities: [],
+  campaigns: [],
+  email_designs: [],
   settings: { ...DEFAULT_SETTINGS },
 });
 

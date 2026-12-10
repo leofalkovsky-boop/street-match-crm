@@ -42,11 +42,29 @@ export function ContactForm({ contact }: { contact?: Contact }) {
         {field("company", "Company (optional)", c?.company)}
         {field("birthday", "Birthday (optional)", c?.birthday, "date")}
       </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-sm font-medium">
+          May I email them? (CASL)
+          <select name="consentEmail" className="field" defaultValue={c?.consentEmail ?? "none"}>
+            <option value="none">No consent on file</option>
+            <option value="express">Yes, they agreed (express)</option>
+            <option value="implied">Implied: client or inquiry in the last 2 years</option>
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm font-medium">
+          May I text them?
+          <select name="consentSms" className="field" defaultValue={c?.consentSms ?? "none"}>
+            <option value="none">No consent on file</option>
+            <option value="express">Yes, they agreed (express)</option>
+            <option value="implied">Implied: client or inquiry in the last 2 years</option>
+          </select>
+        </label>
+      </div>
       <label className="grid gap-1 text-sm font-medium">
         Notes
         <textarea name="notes" defaultValue={c?.notes ?? ""} className="field min-h-20" />
       </label>
-      <p className="text-sm text-mut">The home address is used for Street Match. Contacts you add here never get automatic messages from Ava.</p>
+      <p className="text-sm text-mut">The home address is used for Street Match. Ava never messages contacts you add here. Consent controls who you can include in designed emails and campaigns.</p>
       <button className="btn btn-pri justify-self-start">{c ? "Save changes" : "Add contact"}</button>
     </form>
   );

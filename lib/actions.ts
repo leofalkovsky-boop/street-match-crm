@@ -51,8 +51,19 @@ export async function saveContact(form: FormData) {
     birthday: ymd(str(form, "birthday")),
     notes: str(form, "notes", 4000) || undefined,
   };
+  const consent = (k: string) => (["express", "implied", "none"].includes(str(form, k)) ? (str(form, k) as "express" | "implied" | "none") : undefined);
 
   const existing = id ? await store.get("contacts", id) : null;
+  for (const k of ["consentEmail", "consentSms"] as const) {
+    const v = consent(k);
+    if (v && v !== existing?.[k]) {
+      fields[k] = v;
+      fields.consentSource = "Recorded by Leo";
+      fields.consentDate = nowIso();
+      // Turning consent back on is Leo's call; clear an old unsubscribe only if he marks express consent.
+      if (v === "express" && existing?.unsubscribedAt) fields.unsubscribedAt = undefined;
+    }
+  }
   if (!existing || existing.address !== address || existing.postal !== postal) {
     const g = address || postal ? await geocode(address, postal) : null;
     Object.assign(fields, { lat: g?.lat, lng: g?.lng, geoQuality: g?.quality });
@@ -65,7 +76,7 @@ export async function saveContact(form: FormData) {
       id: newId(),
       score: "unknown",
       qualification: {},
-      // Added by hand: no automatic messages until they opt in.
+      // Added by hand: no consent unless Leo records it.
       consentEmail: "none",
       consentSms: "none",
       createdAt: nowIso(),
@@ -216,4 +227,214 @@ export async function deleteDeal(form: FormData) {
   await getStore().remove("deals", str(form, "id", 80));
   refresh();
   redirect("/pipeline");
+}
+
+/* ---------- Home values ---------- */
+
+export async function saveHomeValue(form: FormData) {
+  const store = getStore();
+  const c = await store.get("contacts", str(form, "contactId", 80));
+  if (!c) return;
+  const value = Number(str(form, "value").replace(/[^\d.]/g, ""));
+  const date = ymd(str(form, "date")) ?? todayToronto();
+  const num = (k: string) => {
+    const n = Number(str(form, k).replace(/[^\d.]/g, ""));
+    return n > 0 ? n : undefined;
+  };
+  const historyNext = [...(c.valueHistory ?? []).filter((h) => h.date !== date)];
+  if (value > 0) historyNext.push({ date, value });
+  await store.update("contacts", c.id, {
+    valueHistory: historyNext.sort((a, b) => a.date.localeCompare(b.date)),
+    purchasePrice: num("purchasePrice"),
+    purchaseDate: ymd(str(form, "purchaseDate")),
+    mortgageBalance: num("mortgageBalance"),
+    mortgageRenewal: ymd(str(form, "mortgageRenewal")),
+  });
+  refresh();
+}
+
+export async function markValueUpdateSent(form: FormData) {
+  const store = getStore();
+  const id = str(form, "contactId", 80);
+  const c = await store.get("contacts", id);
+  if (!c) return;
+  await store.update("contacts", id, { lastValueUpdateSent: nowIso(), lastContactedAt: nowIso() });
+  await store.insert("activities", { id: newId(), contactId: id, kind: "Email", note: "Sent home value update", date: todayToronto(), createdAt: nowIso() });
+  refresh();
+}
+
+/* ---------- Campaigns ---------- */
+
+export async function saveCampaign(form: FormData) {
+  const store = getStore();
+  const id = str(form, "id", 80);
+  const name = str(form, "name", 120);
+  if (!name) throw new Error("Name the campaign");
+  const days = form.getAll("day").map((v) => Math.max(0, Math.min(3650, Math.round(Number(v) || 0))));
+  const channels = form.getAll("channel").map(String);
+  const subjects = form.getAll("subject").map((v) => String(v).slice(0, 200));
+  const bodies = form.getAll("body").map((v) => String(v).slice(0, 5000));
+  const steps = days
+    .map((day, i) => ({
+      day,
+      channel: (["email", "text", "call"].includes(channels[i]) ? channels[i] : "email") as "email" | "text" | "call",
+      subject: subjects[i] ?? "",
+      body: bodies[i] ?? "",
+    }))
+    .filter((s) => s.body.trim() || s.subject.trim())
+    .sort((a, b) => a.day - b.day);
+  if (id) await store.update("campaigns", id, { name, steps });
+  else await store.insert("campaigns", { id: newId(), name, steps, createdAt: nowIso() });
+  refresh();
+  redirect("/campaigns");
+}
+
+export async function addStarterCampaign(form: FormData) {
+  const { STARTERS } = await import("@/lib/campaigns");
+  const s = STARTERS[Number(str(form, "index"))];
+  if (!s) return;
+  await getStore().insert("campaigns", { id: newId(), name: s.name, steps: s.steps.map((x) => ({ ...x })), createdAt: nowIso() });
+  refresh();
+}
+
+export async function deleteCampaign(form: FormData) {
+  const store = getStore();
+  const id = str(form, "id", 80);
+  for (const c of await store.list("contacts", { campaignId: id })) await stopCampaignFor(c.id);
+  await store.remove("campaigns", id);
+  refresh();
+  redirect("/campaigns");
+}
+
+async function stopCampaignFor(contactId: string) {
+  const store = getStore();
+  for (const t of await store.list("tasks", { contactId })) if (t.campaignId && !t.done) await store.remove("tasks", t.id);
+  await store.update("contacts", contactId, { campaignId: undefined, campaignStart: undefined });
+}
+
+export async function enrollContacts(form: FormData) {
+  const store = getStore();
+  const { fillTemplate } = await import("@/lib/campaigns");
+  const camp = await store.get("campaigns", str(form, "campaignId", 80));
+  if (!camp) return;
+  const s = await store.getSettings();
+  const start = todayToronto();
+  const ids = form.getAll("contactId").map(String).slice(0, 500);
+  for (const id of ids) {
+    const c = await store.get("contacts", id);
+    if (!c) continue;
+    if (c.campaignId) await stopCampaignFor(c.id); // one campaign at a time
+    const due = (n: number) => {
+      const d = new Date(start + "T12:00:00Z");
+      d.setUTCDate(d.getUTCDate() + n);
+      return d.toISOString().slice(0, 10);
+    };
+    const tasks = camp.steps.map((st) => {
+      const kind = st.channel === "call" ? "Call" : st.channel === "email" ? "Email" : "Text";
+      const body = fillTemplate(st.body, c, s.agentName);
+      const subject = fillTemplate(st.subject, c, s.agentName);
+      return {
+        id: newId(),
+        contactId: c.id,
+        campaignId: camp.id,
+        kind: kind as TaskKind,
+        title: kind === "Call" ? subject || "Call" : kind === "Email" ? `Email: ${subject}` : `Text: ${body.slice(0, 50)}${body.length > 50 ? "…" : ""}`,
+        subject: kind === "Email" ? subject : undefined,
+        body: kind === "Call" ? undefined : body,
+        notes: kind === "Call" ? body : undefined,
+        due: due(st.day),
+        done: false,
+        createdAt: nowIso(),
+      };
+    });
+    await store.insertMany("tasks", tasks);
+    await store.update("contacts", c.id, { campaignId: camp.id, campaignStart: start });
+  }
+  refresh();
+  const back = str(form, "back", 200);
+  if (back.startsWith("/")) redirect(back);
+}
+
+export async function stopCampaign(form: FormData) {
+  await stopCampaignFor(str(form, "contactId", 80));
+  refresh();
+}
+
+/* ---------- Designed emails ---------- */
+
+export async function createEmailFromTemplate(form: FormData) {
+  const { TEMPLATES } = await import("@/lib/email/templates");
+  const t = TEMPLATES.find((x) => x.key === str(form, "template")) ?? TEMPLATES.at(-1)!;
+  const d = t.make();
+  const id = newId();
+  await getStore().insert("email_designs", { id, ...d, createdAt: nowIso(), updatedAt: nowIso() });
+  refresh();
+  redirect(`/emails/${id}`);
+}
+
+export async function saveEmailDesign(id: string, design: { name: string; subject: string; preheader: string; blocks: unknown[] }) {
+  const { EmailDesignInput } = await import("@/lib/email/schema");
+  const parsed = EmailDesignInput.safeParse(design);
+  if (!parsed.success) return { error: "Some blocks are invalid: " + parsed.error.issues[0]?.message };
+  await getStore().update("email_designs", id, { ...parsed.data, updatedAt: nowIso() });
+  refresh();
+  return { ok: true };
+}
+
+export async function duplicateEmailDesign(form: FormData) {
+  const store = getStore();
+  const d = await store.get("email_designs", str(form, "id", 80));
+  if (!d) return;
+  const id = newId();
+  await store.insert("email_designs", { ...d, id, name: `${d.name} (copy)`, createdAt: nowIso(), updatedAt: nowIso() });
+  refresh();
+  redirect(`/emails/${id}`);
+}
+
+export async function deleteEmailDesign(form: FormData) {
+  await getStore().remove("email_designs", str(form, "id", 80));
+  refresh();
+  redirect("/emails");
+}
+
+export async function sendEmailTest(id: string) {
+  const d = await getStore().get("email_designs", id);
+  if (!d) return { error: "Not found" };
+  const { sendTest } = await import("@/lib/email/send");
+  const r = await sendTest(d);
+  return { status: r.status };
+}
+
+export async function sendEmailToContacts(id: string, contactIds: string[]) {
+  const d = await getStore().get("email_designs", id);
+  if (!d) return { error: "Not found" };
+  const { sendToContacts } = await import("@/lib/email/send");
+  const r = await sendToContacts(d, contactIds.slice(0, 2000));
+  refresh();
+  return r;
+}
+
+export async function writeEmailForMe(brief: string) {
+  const s = await getStore().getSettings();
+  const { draftEmail } = await import("@/lib/email/ai");
+  try {
+    return { draft: await draftEmail(brief, s.agentName, s.brokerage) };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+
+export async function saveEmailSettings(form: FormData) {
+  const color = (v: string, d: string) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
+  const url = (v: string) => (/^https:\/\//.test(v) ? v : undefined);
+  await getStore().saveSettings({
+    brandColor: color(str(form, "brandColor"), "#0B1B33"),
+    accentColor: color(str(form, "accentColor"), "#B08D3C"),
+    logoUrl: url(str(form, "logoUrl", 500)),
+    headshotUrl: url(str(form, "headshotUrl", 500)),
+    agentTitle: str(form, "agentTitle", 80) || "REALTOR® & Mortgage Broker",
+    agentPhone: str(form, "agentPhone", 40) || undefined,
+    mailingAddress: str(form, "mailingAddress", 200) || undefined,
+  });
+  refresh();
 }

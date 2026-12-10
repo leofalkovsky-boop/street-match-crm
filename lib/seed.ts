@@ -64,6 +64,10 @@ export async function loadSampleData() {
   await task("Omar Haddad", "Listing appointment: bring CMA", "Meeting", t, "16:30");
   await task("Sarah Chen", "Confirm financing condition waived", "Call", addDays(t, -1));
   await task("Tom Kowalski", "Home anniversary check-in", "Call", addDays(t, 3));
+  const val = (name: string, values: [string, number][], purchasePrice: number, purchaseDate: string, mortgageBalance?: number, mortgageRenewal?: string) =>
+    store.update("contacts", byName.get(name)!, { valueHistory: values.map(([date, value]) => ({ date, value })), purchasePrice, purchaseDate, mortgageBalance, mortgageRenewal });
+  await val("Maria Rossi", [["2025-12-01", 812_000], ["2026-06-01", 838_000], ["2026-11-15", 851_000]], 540_000, "2017-05-20", 310_000, addDays(t, 95));
+  await val("Tom Kowalski", [["2026-03-01", 975_000], ["2026-10-01", 1_010_000]], 690_000, "2019-08-01", 455_000);
   await store.insert("activities", { id: newId(), contactId: byName.get("Sarah Chen")!, kind: "Call", note: "Buyer's lender needs 2 more days for appraisal. Sarah is fine with extending.", date: addDays(t, -2), createdAt: nowIso() });
 
   for (const [address, city, postal, lat, lng, price, beds, baths, ago] of LISTINGS) {

@@ -31,7 +31,11 @@ Open http://localhost:3000. With no settings, it runs in **test mode**: Ava uses
 | Password sign-in | `proxy.ts`, `app/login/` |
 | Contact import (.vcf from iPhone/Mac, .csv from Gmail, Outlook, CRMs), search | `lib/import/vcard.ts`, `app/contacts/`, `app/api/contacts/import/route.ts` |
 | Today list, contact pages (timeline, notes, tasks), deal pipeline with document checklist | `app/page.tsx`, `app/contacts/[id]/`, `app/pipeline/`, `lib/actions.ts` |
-| Tests (49) | `tests/` (`npm test`) |
+| Home values (equity, mortgage renewals, reasons to call, client report) | `app/home-values/`, `lib/home-values.ts` |
+| Drip campaigns (3 starters, pre-written steps on the Today list) | `app/campaigns/`, `lib/campaigns.ts` |
+| Email designer (blocks, 8 templates, live preview, CASL footer, one-click unsubscribe, consent-checked sending) | `app/emails/`, `lib/email/`, `app/u/` |
+| Reports | `app/reports/` |
+| Tests (58) | `tests/` (`npm test`) |
 
 ## Going live (checklist)
 
@@ -49,4 +53,4 @@ Open http://localhost:3000. With no settings, it runs in **test mode**: Ava uses
 
 ## Still to come (from the build plan)
 
-Home values, buyer listing alerts, drip campaigns and reports from the prototype; Google sign-in; Gmail sending; booking from Google Calendar; the MLS® feed adapter (PropTx / CREA DDF).
+Buyer listing alerts from the prototype; Google sign-in; Gmail sending; booking from Google Calendar; the MLS® feed adapter (PropTx / CREA DDF).

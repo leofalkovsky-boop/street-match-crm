@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getStore } from "@/lib/db";
-import { deleteContact, logActivity } from "@/lib/actions";
+import { deleteContact, enrollContacts, logActivity, stopCampaign } from "@/lib/actions";
 import { fmtDay, money, short, todayToronto } from "@/lib/dates";
 import { AiPill, ScorePill, Shell, channelName, when } from "@/components/Shell";
 import { NewTaskForm, TaskRow } from "@/components/Tasks";
@@ -15,14 +15,16 @@ export default async function ContactPage({ params }: PageProps<"/contacts/[id]"
   const store = getStore();
   const contact = await store.get("contacts", id);
   if (!contact) notFound();
-  const [tasks, deals, activities, convs, matches, listings] = await Promise.all([
+  const [tasks, deals, activities, convs, matches, listings, campaigns] = await Promise.all([
     store.list("tasks", { contactId: id }),
     store.list("deals", { contactId: id }),
     store.list("activities", { contactId: id }),
     store.list("conversations", { contactId: id }),
     store.list("street_matches", { contactId: id }),
     store.list("listings"),
+    store.list("campaigns"),
   ]);
+  const camp = contact.campaignId ? campaigns.find((k) => k.id === contact.campaignId) : undefined;
   const messages = (await Promise.all(convs.map((c) => store.list("messages", { conversationId: c.id })))).flat();
   const open = tasks.filter((t) => !t.done).sort((a, b) => (a.due ?? "9").localeCompare(b.due ?? "9"));
 
@@ -185,6 +187,31 @@ export default async function ContactPage({ params }: PageProps<"/contacts/[id]"
               </ul>
             ) : (
               <p className="mt-2 text-mut">No deals yet.</p>
+            )}
+          </section>
+
+          <section>
+            <h2 className="text-2xl">Campaign</h2>
+            {camp ? (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <span>In <Link href={`/campaigns/${camp.id}`} className="text-acc">{camp.name}</Link> since {fmtDay(contact.campaignStart)}</span>
+                <form action={stopCampaign}>
+                  <input type="hidden" name="contactId" value={contact.id} />
+                  <button className="btn !min-h-9 text-sm">Stop</button>
+                </form>
+              </div>
+            ) : campaigns.length && !contact.unsubscribedAt ? (
+              <form action={enrollContacts} className="mt-2 flex flex-wrap gap-2">
+                <input type="hidden" name="contactId" value={contact.id} />
+                <input type="hidden" name="back" value={`/contacts/${contact.id}`} />
+                <label htmlFor="campaignId" className="sr-only">Campaign</label>
+                <select id="campaignId" name="campaignId" className="field !w-auto">
+                  {campaigns.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+                </select>
+                <button className="btn">Start</button>
+              </form>
+            ) : (
+              <p className="mt-2 text-mut">{contact.unsubscribedAt ? "Opted out of messages." : <>No campaigns yet. <Link href="/campaigns" className="text-acc">Set one up</Link>.</>}</p>
             )}
           </section>
 

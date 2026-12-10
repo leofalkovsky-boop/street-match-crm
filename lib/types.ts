@@ -42,6 +42,17 @@ export interface Contact {
   birthday?: string;
   /** Where the address came from; only home/other addresses are used for Street Match. */
   addressType?: "home" | "other" | "work";
+  /** Leo's value estimates over time (from his own comparable-sales analysis). */
+  valueHistory?: { date: string; value: number }[];
+  purchasePrice?: number;
+  /** YYYY-MM-DD */
+  purchaseDate?: string;
+  mortgageBalance?: number;
+  /** YYYY-MM-DD: Leo is also a mortgage broker, so renewals are a key reason to call. */
+  mortgageRenewal?: string;
+  lastValueUpdateSent?: string;
+  campaignId?: string;
+  campaignStart?: string;
   createdAt: string;
   lastContactedAt?: string;
   sample?: boolean;
@@ -115,6 +126,15 @@ export interface Settings {
   defaultRadiusMi: number;
   assistantEnabled: boolean;
   timezone: string;
+  /** Email branding */
+  brandColor: string;
+  accentColor: string;
+  logoUrl?: string;
+  headshotUrl?: string;
+  agentTitle: string;
+  agentPhone?: string;
+  /** CASL requires a valid mailing address in every commercial email. */
+  mailingAddress?: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -125,6 +145,9 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultRadiusMi: 5,
   assistantEnabled: true,
   timezone: "America/Toronto",
+  brandColor: "#0B1B33",
+  accentColor: "#B08D3C",
+  agentTitle: "REALTOR® & Mortgage Broker",
 };
 
 export const TASK_KINDS = ["Call", "Email", "Text", "Showing", "Meeting", "Follow-up", "Other"] as const;
@@ -141,6 +164,10 @@ export interface Task {
   /** HH:MM */
   time?: string;
   notes?: string;
+  /** Set when the task is a campaign step: the message is pre-written. */
+  campaignId?: string;
+  subject?: string;
+  body?: string;
   done: boolean;
   doneAt?: string;
   createdAt: string;
@@ -183,4 +210,42 @@ export interface Activity {
   /** YYYY-MM-DD */
   date: string;
   createdAt: string;
+}
+
+export interface CampaignStep {
+  /** Days after enrolment */
+  day: number;
+  channel: "email" | "text" | "call";
+  /** Email subject, or the call's purpose */
+  subject: string;
+  /** Message text with {first}, {name}, {address}, {agent} */
+  body: string;
+}
+
+export interface Campaign {
+  id: string;
+  name: string;
+  steps: CampaignStep[];
+  createdAt: string;
+}
+
+export type EmailBlock =
+  | { type: "header"; id: string; showPhoto: boolean }
+  | { type: "heading"; id: string; text: string }
+  | { type: "text"; id: string; text: string }
+  | { type: "image"; id: string; url: string; alt: string; link?: string }
+  | { type: "button"; id: string; label: string; url: string }
+  | { type: "listing"; id: string; listingId: string; note?: string }
+  | { type: "stats"; id: string; items: { label: string; value: string }[] }
+  | { type: "divider"; id: string };
+
+export interface EmailDesign {
+  id: string;
+  name: string;
+  subject: string;
+  /** Preview line shown after the subject in the inbox */
+  preheader: string;
+  blocks: EmailBlock[];
+  createdAt: string;
+  updatedAt: string;
 }

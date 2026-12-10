@@ -5,7 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * the scheduler (which checks its own secret), the chat widget script, and the login page.
  * Everything else needs the session cookie set by /api/login.
  */
-const PUBLIC = [/^\/api\/leads$/, /^\/api\/chat$/, /^\/api\/sms\/inbound$/, /^\/api\/cron$/, /^\/api\/login$/, /^\/login$/, /^\/widget\.js$/];
+const PUBLIC = [/^\/u\/[^/]+$/, /^\/api\/unsubscribe\/[^/]+$/, /^\/api\/leads$/, /^\/api\/chat$/, /^\/api\/sms\/inbound$/, /^\/api\/cron$/, /^\/api\/login$/, /^\/login$/, /^\/widget\.js$/];
 
 async function sessionToken(password: string) {
   const data = new TextEncoder().encode(`crm-session:${password}`);

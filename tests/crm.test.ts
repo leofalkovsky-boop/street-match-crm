@@ -103,3 +103,67 @@ describe("sample data", () => {
     for (const col of ["contacts", "listings", "tasks", "deals", "activities"] as const) expect(await getStore().list(col)).toHaveLength(0);
   });
 });
+
+import { addStarterCampaign, enrollContacts, saveCampaign, saveHomeValue, stopCampaign } from "@/lib/actions";
+import { fillTemplate } from "@/lib/campaigns";
+import { currentValue, equity, signals, updateEmail } from "@/lib/home-values";
+
+describe("campaigns", () => {
+  it("fills placeholders", () => {
+    expect(fillTemplate("Hi {first}, about {address}. {agent}", { name: "Maria Rossi", address: "7 Sample St" }, "Leo Falkovsky")).toBe("Hi Maria, about 7 Sample St. Leo Falkovsky");
+    expect(fillTemplate("Hi {first}", { name: "", address: undefined }, "Leo")).toBe("Hi there");
+  });
+
+  it("enrolling schedules each step as a task with the message written, and stopping removes the rest", async () => {
+    await redirectOf(saveContact(fd({ name: "Maria Rossi", email: "m@example.com", address: "7 Sample St" })));
+    const [c] = await getStore().list("contacts");
+    await addStarterCampaign(fd({ index: "0" }));
+    const [camp] = await getStore().list("campaigns");
+    const f = fd({ campaignId: camp.id });
+    f.append("contactId", c.id);
+    await enrollContacts(f);
+    const tasks = (await getStore().list("tasks", { contactId: c.id })).sort((a, b) => (a.due ?? "").localeCompare(b.due ?? ""));
+    expect(tasks).toHaveLength(camp.steps.length);
+    expect(tasks[0]).toMatchObject({ kind: "Call", due: todayToronto(), campaignId: camp.id });
+    const email = tasks.find((t) => t.kind === "Email")!;
+    expect(email.subject).toBe("Great to connect, Maria");
+    expect(email.body).toMatch(/^Hi Maria,/);
+    expect((await getStore().get("contacts", c.id))!.campaignId).toBe(camp.id);
+
+    await toggleTask(fd({ id: tasks[0].id }));
+    await stopCampaign(fd({ contactId: c.id }));
+    const left = await getStore().list("tasks", { contactId: c.id });
+    expect(left).toHaveLength(1); // the completed step stays in history
+    expect((await getStore().get("contacts", c.id))!.campaignId).toBeUndefined();
+  });
+
+  it("saves edited steps in day order and drops empty ones", async () => {
+    const f = fd({ name: "Open house follow-up" });
+    for (const [day, ch, subj, body] of [["7", "text", "", "Thanks again for coming, {first}!"], ["0", "email", "Thanks for visiting", "Hi {first}"], ["3", "call", "", ""]]) {
+      f.append("day", day); f.append("channel", ch); f.append("subject", subj); f.append("body", body);
+    }
+    expect(await redirectOf(saveCampaign(f))).toBe("/campaigns");
+    const [camp] = await getStore().list("campaigns");
+    expect(camp.steps.map((s) => s.day)).toEqual([0, 7]);
+  });
+});
+
+describe("home values", () => {
+  it("records values, equity and reasons to call", async () => {
+    await redirectOf(saveContact(fd({ name: "Tom", address: "3 Sample Ct", postal: "L9X 1A1", stage: "Past client" })));
+    const [c0] = await getStore().list("contacts");
+    expect(signals(c0, [], 5)).toContain("Needs a value");
+    const renewal = addDays(todayToronto(), 60);
+    await saveHomeValue(fd({ contactId: c0.id, value: "$1,010,000", date: "2026-10-01", purchasePrice: "690000", purchaseDate: "2019-08-01", mortgageBalance: "455000", mortgageRenewal: renewal }));
+    await saveHomeValue(fd({ contactId: c0.id, value: "975000", date: "2026-03-01", purchasePrice: "690000", purchaseDate: "2019-08-01", mortgageBalance: "455000", mortgageRenewal: renewal }));
+    const c = (await getStore().get("contacts", c0.id))!;
+    expect(c.valueHistory!.map((h) => h.date)).toEqual(["2026-03-01", "2026-10-01"]);
+    expect(currentValue(c)).toBe(1_010_000);
+    expect(equity(c)).toBe(555_000);
+    const s = signals(c, [], 5, new Date("2026-12-10T15:00:00Z"));
+    expect(s).toEqual(expect.arrayContaining(["Mortgage renews within 6 months", "Value up 46% since purchase", "Owned 7+ years", "Value update due"]));
+    const email = updateEmail(c, [], 5, "Leo Falkovsky", "RE/MAX Hallmark Chay Realty, Brokerage");
+    expect(email).toMatch(/Estimated value: \$1,010,000 \(\+3\.6% since my last update\)/);
+    expect(email).toMatch(/not an appraisal/);
+  });
+});

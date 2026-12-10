@@ -33,6 +33,14 @@ create table contacts (
   company text,
   birthday date,
   address_type text check (address_type in ('home', 'other', 'work')),
+  value_history jsonb,
+  purchase_price numeric,
+  purchase_date date,
+  mortgage_balance numeric,
+  mortgage_renewal date,
+  last_value_update_sent timestamptz,
+  campaign_id text,
+  campaign_start date,
   created_at timestamptz not null default now(),
   last_contacted_at timestamptz,
   sample boolean not null default false
@@ -120,6 +128,9 @@ create table tasks (
   due date,
   time text,
   notes text,
+  campaign_id text,
+  subject text,
+  body text,
   done boolean not null default false,
   done_at timestamptz,
   created_at timestamptz not null default now()
@@ -154,6 +165,25 @@ create table activities (
 );
 create index activities_contact_idx on activities (contact_id, date);
 
+create table campaigns (
+  id text primary key,
+  owner_id uuid,
+  name text not null,
+  steps jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create table email_designs (
+  id text primary key,
+  owner_id uuid,
+  name text not null,
+  subject text not null default '',
+  preheader text not null default '',
+  blocks jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 create table settings (
   id int primary key default 1 check (id = 1),
   data jsonb not null default '{}'::jsonb
@@ -182,4 +212,6 @@ alter table messages enable row level security;
 alter table tasks enable row level security;
 alter table deals enable row level security;
 alter table activities enable row level security;
+alter table campaigns enable row level security;
+alter table email_designs enable row level security;
 alter table settings enable row level security;

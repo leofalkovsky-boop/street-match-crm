@@ -34,7 +34,7 @@ export function TaskRow({ task, contact, showContact = true }: { task: Task; con
         </button>
       </form>
       <div>
-        <div className="text-xs font-semibold text-acc">{task.kind}</div>
+        <div className="text-xs font-semibold text-acc">{task.kind}{task.campaignId ? " · campaign step" : ""}</div>
         <div className={`font-semibold ${task.done ? "text-mut line-through" : ""}`}>{task.title}</div>
         <div className="text-sm text-mut">
           {showContact && contact ? (
@@ -49,14 +49,31 @@ export function TaskRow({ task, contact, showContact = true }: { task: Task; con
           </span>
         </div>
         {task.notes ? <p className="mt-1 whitespace-pre-wrap text-sm">{task.notes}</p> : null}
+        {task.body && !task.done ? (
+          <details className="mt-1 text-sm">
+            <summary className="cursor-pointer text-mut">Show the message</summary>
+            <p className="mt-1 whitespace-pre-wrap rounded-lg bg-soft p-2">{task.body}</p>
+          </details>
+        ) : null}
       </div>
       {!task.done ? (
         <div className="col-start-2 flex flex-wrap gap-1.5">
           {contact?.phone && (task.kind === "Call" || task.kind === "Follow-up") ? (
             <a className="btn !min-h-9 text-sm" href={`tel:${contact.phone}`}>Call {contact.name.split(" ")[0]}</a>
           ) : null}
-          {contact?.phone && task.kind === "Text" ? <a className="btn !min-h-9 text-sm" href={`sms:${contact.phone}`}>Text</a> : null}
-          {contact?.email && task.kind === "Email" ? <a className="btn !min-h-9 text-sm" href={`mailto:${contact.email}`}>Email</a> : null}
+          {contact?.phone && task.kind === "Text" && !contact.unsubscribedAt ? (
+            <a className={`btn !min-h-9 text-sm ${task.body ? "btn-pri" : ""}`} href={`sms:${contact.phone.replace(/[^\d+]/g, "")}${task.body ? `?&body=${encodeURIComponent(task.body)}` : ""}`}>
+              {task.body ? "Open text" : "Text"}
+            </a>
+          ) : null}
+          {contact?.email && task.kind === "Email" && !contact.unsubscribedAt ? (
+            <a
+              className={`btn !min-h-9 text-sm ${task.body ? "btn-pri" : ""}`}
+              href={`mailto:${contact.email}${task.body ? `?subject=${encodeURIComponent(task.subject ?? "")}&body=${encodeURIComponent(task.body)}` : ""}`}
+            >
+              {task.body ? "Open email" : "Email"}
+            </a>
+          ) : null}
           <a className="btn !min-h-9 text-sm" href={gcal(task, contact)} target="_blank" rel="noopener">Add to Google Calendar</a>
           <form action={deleteTask}>
             <input type="hidden" name="id" value={task.id} />

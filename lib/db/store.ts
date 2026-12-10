@@ -1,4 +1,4 @@
-import type { Activity, Contact, Conversation, Deal, Listing, Message, Settings, StreetMatch, Task } from "@/lib/types";
+import type { Activity, Campaign, Contact, EmailDesign, Conversation, Deal, Listing, Message, Settings, StreetMatch, Task } from "@/lib/types";
 
 export interface Collections {
   contacts: Contact;
@@ -9,6 +9,8 @@ export interface Collections {
   tasks: Task;
   deals: Deal;
   activities: Activity;
+  campaigns: Campaign;
+  email_designs: EmailDesign;
 }
 export type CollectionName = keyof Collections;
 
