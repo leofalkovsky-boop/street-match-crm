@@ -79,7 +79,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
       </Link>
     );
   };
-  const keep = Object.entries({ stage: f.stage, tag: f.tag, source: f.source, leadType: f.leadType, score: f.score, priority: f.priority, tasks: f.tasks, alerts: f.alerts }).filter(([, v]) => v) as [string, string][];
+  const keep = Object.entries({ stage: f.stage, tag: f.tag, source: f.source, leadType: f.leadType, score: f.score, priority: f.priority, tasks: f.tasks, alerts: f.alerts, campaign: f.campaign }).filter(([, v]) => v) as [string, string][];
   const from = shown.length ? (current - 1) * size + 1 : 0;
   const pager =
     pages > 1 ? (
@@ -157,6 +157,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
               <Select name="priority" label="Priority" value={f.priority} options={["1", "2", "3", "any"]} labels={{ 1: "1st", 2: "2nd", 3: "3rd", any: "Any priority" }} />
               <Select name="tasks" label="Tasks" value={f.tasks} options={["open", "overdue"]} labels={{ open: "Has open tasks", overdue: "Has overdue tasks" }} />
               <Select name="alerts" label="Street Match" value={f.alerts} options={["on", "off"]} labels={{ on: "Alerts on", off: "Not enrolled" }} />
+              <Select name="campaign" label="Drip" value={f.campaign} options={["any", "none", ...campaigns.map((k) => k.id)]} labels={{ any: "On any drip", none: "Not on a drip", ...Object.fromEntries(campaigns.map((k) => [k.id, k.name])) }} />
               {f.sort ? <input type="hidden" name="sort" value={f.sort} /> : null}
               <button className="btn">Apply filters</button>
               {isFiltered(f) ? <Link href="/contacts" className="btn">Clear</Link> : null}

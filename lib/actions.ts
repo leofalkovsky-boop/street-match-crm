@@ -14,6 +14,8 @@ import {
   DOC_STATUSES,
   MORTGAGE_STATUSES,
   TASK_KINDS,
+  LEAD_KINDS,
+  type LeadKind,
   type Contact,
   type ContactStage,
   type Deal,
@@ -315,17 +317,26 @@ export async function saveCampaign(form: FormData) {
   const channels = form.getAll("channel").map(String);
   const subjects = form.getAll("subject").map((v) => String(v).slice(0, 200));
   const bodies = form.getAll("body").map((v) => String(v).slice(0, 5000));
+  const autos = form.getAll("auto").map(String);
   const steps = days
     .map((day, i) => ({
       day,
       channel: (["email", "text", "call"].includes(channels[i]) ? channels[i] : "email") as "email" | "text" | "call",
       subject: subjects[i] ?? "",
       body: bodies[i] ?? "",
+      auto: autos[i] === "1" && channels[i] !== "call",
     }))
     .filter((s) => s.body.trim() || s.subject.trim())
     .sort((a, b) => a.day - b.day);
-  if (id) await store.update("campaigns", id, { name, steps });
-  else await store.insert("campaigns", { id: newId(), name, steps, createdAt: nowIso() });
+  const leadTypes = form.getAll("leadTypes").map(String).filter((k): k is LeadKind => (LEAD_KINDS as readonly string[]).includes(k));
+  if (leadTypes.length) {
+    // Only one drip starts automatically per kind of lead.
+    for (const other of await store.list("campaigns")) {
+      if (other.id !== id && other.leadTypes?.some((k) => leadTypes.includes(k))) await store.update("campaigns", other.id, { leadTypes: other.leadTypes.filter((k) => !leadTypes.includes(k)) });
+    }
+  }
+  if (id) await store.update("campaigns", id, { name, steps, leadTypes });
+  else await store.insert("campaigns", { id: newId(), name, steps, leadTypes, createdAt: nowIso() });
   refresh();
   redirect("/campaigns");
 }
@@ -334,7 +345,37 @@ export async function addStarterCampaign(form: FormData) {
   const { STARTERS } = await import("@/lib/campaigns");
   const s = STARTERS[Number(str(form, "index"))];
   if (!s) return;
-  await getStore().insert("campaigns", { id: newId(), name: s.name, steps: s.steps.map((x) => ({ ...x })), createdAt: nowIso() });
+  await addStarter(s);
+  refresh();
+}
+
+async function addStarter(s: (typeof import("@/lib/campaigns"))["STARTERS"][number]) {
+  const store = getStore();
+  const all = await store.list("campaigns");
+  if (all.some((c) => c.name === s.name)) return;
+  // A starter only auto-starts for a kind of lead if no other drip already does.
+  const taken = new Set(all.flatMap((c) => c.leadTypes ?? []));
+  const leadTypes = (s.leadTypes ?? []).filter((k) => !taken.has(k));
+  await store.insert("campaigns", { id: newId(), name: s.name, steps: s.steps.map((x) => ({ ...x })), leadTypes, createdAt: nowIso() });
+}
+
+/** Add every ready-made drip that isn't there yet. */
+export async function addAllStarters() {
+  const { STARTERS } = await import("@/lib/campaigns");
+  for (const s of STARTERS) await addStarter(s);
+  refresh();
+}
+
+/** Start a drip for every lead of its kind who isn't on one (and hasn't unsubscribed). */
+export async function enrollByKind(form: FormData) {
+  const store = getStore();
+  const camp = await store.get("campaigns", str(form, "campaignId", 80));
+  const kind = str(form, "kind", 20);
+  if (!camp || !(LEAD_KINDS as readonly string[]).includes(kind)) return;
+  const { leadKind } = await import("@/lib/drip-rules");
+  const { enrollInCampaign } = await import("@/lib/drips");
+  const ids = (await store.list("contacts")).filter((c) => !c.campaignId && !c.unsubscribedAt && c.stage === "New lead" && leadKind(c.leadType, c.stage) === kind).map((c) => c.id);
+  await enrollInCampaign(ids, camp.id);
   refresh();
 }
 
@@ -348,49 +389,13 @@ export async function deleteCampaign(form: FormData) {
 }
 
 async function stopCampaignFor(contactId: string) {
-  const store = getStore();
-  for (const t of await store.list("tasks", { contactId })) if (t.campaignId && !t.done) await store.remove("tasks", t.id);
-  await store.update("contacts", contactId, { campaignId: undefined, campaignStart: undefined });
+  const { stopDrip } = await import("@/lib/drips");
+  await stopDrip(contactId);
 }
 
 export async function enrollContacts(form: FormData) {
-  const store = getStore();
-  const { fillTemplate } = await import("@/lib/campaigns");
-  const camp = await store.get("campaigns", str(form, "campaignId", 80));
-  if (!camp) return;
-  const s = await store.getSettings();
-  const start = todayToronto();
-  const ids = form.getAll("contactId").map(String).slice(0, 500);
-  for (const id of ids) {
-    const c = await store.get("contacts", id);
-    if (!c) continue;
-    if (c.campaignId) await stopCampaignFor(c.id); // one campaign at a time
-    const due = (n: number) => {
-      const d = new Date(start + "T12:00:00Z");
-      d.setUTCDate(d.getUTCDate() + n);
-      return d.toISOString().slice(0, 10);
-    };
-    const tasks = camp.steps.map((st) => {
-      const kind = st.channel === "call" ? "Call" : st.channel === "email" ? "Email" : "Text";
-      const body = fillTemplate(st.body, c, s.agentName);
-      const subject = fillTemplate(st.subject, c, s.agentName);
-      return {
-        id: newId(),
-        contactId: c.id,
-        campaignId: camp.id,
-        kind: kind as TaskKind,
-        title: kind === "Call" ? subject || "Call" : kind === "Email" ? `Email: ${subject}` : `Text: ${body.slice(0, 50)}${body.length > 50 ? "…" : ""}`,
-        subject: kind === "Email" ? subject : undefined,
-        body: kind === "Call" ? undefined : body,
-        notes: kind === "Call" ? body : undefined,
-        due: due(st.day),
-        done: false,
-        createdAt: nowIso(),
-      };
-    });
-    await store.insertMany("tasks", tasks);
-    await store.update("contacts", c.id, { campaignId: camp.id, campaignStart: start });
-  }
+  const { enrollInCampaign } = await import("@/lib/drips");
+  await enrollInCampaign(form.getAll("contactId").map(String).slice(0, 500), str(form, "campaignId", 80));
   refresh();
   const back = str(form, "back", 200);
   if (back.startsWith("/")) redirect(back);

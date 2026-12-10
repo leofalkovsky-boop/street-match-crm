@@ -84,6 +84,11 @@ export async function runFollowUps() {
     await store.insert("messages", { id: newId(), conversationId: conv.id, direction: "out", author: "ai", channel: conv.channel, body: text, status: r.status, statusNote: r.note, model: "follow-up", createdAt: nowIso() });
     await store.update("conversations", conv.id, { followUpsSent: conv.followUpsSent + 1, updatedAt: nowIso() });
     sent++;
+    // After the assistant's last follow-up, the lead moves onto the drip for their kind (buyer, seller, renter, landlord).
+    if (conv.followUpsSent + 1 >= FOLLOW_UP_DAYS.length) {
+      const { autoStartDrip } = await import("@/lib/drips");
+      await autoStartDrip(contact);
+    }
   }
   return sent;
 }
@@ -140,5 +145,6 @@ export async function runScheduled() {
     followUps: await runFollowUps(),
     newMatches: (await runStreetMatch()).length,
     homeAlerts: await runHomeAlerts(),
+    drips: await (await import("@/lib/drips")).runDripSends(),
   };
 }

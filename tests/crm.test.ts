@@ -105,7 +105,7 @@ describe("sample data", () => {
 });
 
 import { addStarterCampaign, enrollContacts, saveCampaign, saveHomeValue, stopCampaign } from "@/lib/actions";
-import { fillTemplate } from "@/lib/campaigns";
+import { STARTERS, fillTemplate } from "@/lib/campaigns";
 import { currentValue, equity, signals, updateEmail } from "@/lib/home-values";
 
 describe("campaigns", () => {
@@ -117,7 +117,7 @@ describe("campaigns", () => {
   it("enrolling schedules each step as a task with the message written, and stopping removes the rest", async () => {
     await redirectOf(saveContact(fd({ name: "Maria Rossi", email: "m@example.com", address: "7 Sample St" })));
     const [c] = await getStore().list("contacts");
-    await addStarterCampaign(fd({ index: "0" }));
+    await addStarterCampaign(fd({ index: String(STARTERS.findIndex((s) => s.name === "New lead: first 2 weeks")) }));
     const [camp] = await getStore().list("campaigns");
     const f = fd({ campaignId: camp.id });
     f.append("contactId", c.id);

@@ -16,6 +16,8 @@ export const LeadInput = z
     postal: z.string().trim().max(10).optional(),
     message: z.string().trim().max(2000).optional(),
     source: z.string().trim().max(60).default("Website lead"),
+    /** Home Buyer, Home Seller, Rental, Landlord… (decides which drip starts) */
+    leadType: z.string().trim().max(60).optional(),
     sourcePage: z.string().trim().max(300).optional(),
     /** The visitor ticked "I agree to receive texts/emails from Leo". Required for automatic texts (CASL). */
     consent: z.boolean().default(false),
@@ -70,6 +72,7 @@ export async function createLead(input: LeadInput, channelOverride?: Channel, ch
       consentSource: input.sourcePage ?? input.source,
       consentDate: nowIso(),
       notes: input.message,
+      leadType: input.leadType,
       createdAt: nowIso(),
     });
   } else if (input.message) {
@@ -89,6 +92,12 @@ export async function createLead(input: LeadInput, channelOverride?: Channel, ch
       const conv = await startConversation(contact, channel, undefined, chatSessionId);
       conversationId = conv.id;
     }
+  }
+
+  // With no assistant conversation, the matching drip starts now (otherwise after the assistant's follow-ups).
+  if (isNew && !conversationId) {
+    const { autoStartDrip } = await import("@/lib/drips");
+    await autoStartDrip(contact);
   }
 
   await alertLeo(

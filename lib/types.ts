@@ -269,6 +269,8 @@ export interface Task {
   campaignId?: string;
   subject?: string;
   body?: string;
+  /** A drip step that sends itself when due (otherwise it's a reminder for Leo). */
+  auto?: boolean;
   done: boolean;
   doneAt?: string;
   createdAt: string;
@@ -326,12 +328,21 @@ export interface CampaignStep {
   subject: string;
   /** Message text with {first}, {name}, {address}, {agent} */
   body: string;
+  /** Email and text steps can go out on their own (10 am on weekdays, consent required); calls are always a task. */
+  auto?: boolean;
 }
+
+/** Who a drip is written for; new leads of that kind can start it automatically. */
+export const LEAD_KINDS = ["buyer", "seller", "renter", "landlord"] as const;
+export type LeadKind = (typeof LEAD_KINDS)[number];
+export const LEAD_KIND_LABELS: Record<LeadKind, string> = { buyer: "Buyers", seller: "Sellers", renter: "Renters", landlord: "Landlords" };
 
 export interface Campaign {
   id: string;
   name: string;
   steps: CampaignStep[];
+  /** Start this drip automatically for new leads of these kinds. */
+  leadTypes?: LeadKind[];
   createdAt: string;
 }
 
