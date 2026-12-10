@@ -28,10 +28,24 @@ export interface GeoResult {
   quality: "exact" | "approximate";
 }
 
+/** Adds the province when it's missing, so "24 Buckthorn Rd, Thornhill" isn't matched to a US town. */
+export function withProvince(q: string) {
+  if (!q) return q;
+  const hasProv = /\b(ON|ONT|Ontario|QC|BC|AB|SK|MB|NS|NB|NL|PE|YT|NT|NU)\b/i.test(q) || /\b[ABCEGHJ-NPRSTVXY]\d[A-Z]\s?\d[A-Z]\d\b/i.test(q);
+  return hasProv ? q : `${q}, ON`;
+}
+
+/** Describes a bad key without revealing it: length and whether it looks like a Geocodio key (hex). */
+export function describeGeocodioKey(k?: string) {
+  if (!k) return "no key set";
+  const hex = /^[a-f0-9]+$/i.test(k);
+  return `${k.length} characters${hex ? ", letters a-f and digits only" : ", contains other characters (a Geocodio key is letters a-f and digits only)"}`;
+}
+
 /** Geocode a Canadian street address. Uses Geocodio when GEOCODIO_API_KEY is set, else the postal-area centre. */
 export async function geocode(address?: string, postal?: string): Promise<GeoResult | null> {
-  const key = process.env.GEOCODIO_API_KEY;
-  const q = [address, postal].filter(Boolean).join(", ");
+  const key = process.env.GEOCODIO_API_KEY?.trim().replace(/^["']|["']$/g, "");
+  const q = withProvince([address, postal].filter(Boolean).join(", "));
   if (key && q) {
     try {
       const url = `https://api.geocod.io/v1.7/geocode?country=CA&limit=1&q=${encodeURIComponent(q)}&api_key=${key}`;
@@ -63,9 +77,9 @@ export async function geocode(address?: string, postal?: string): Promise<GeoRes
 export let lastGeocodeError: string | null = null;
 
 export async function geocodeMany(items: { address?: string; postal?: string }[]): Promise<(GeoResult | null)[]> {
-  const key = process.env.GEOCODIO_API_KEY;
+  const key = process.env.GEOCODIO_API_KEY?.trim().replace(/^["']|["']$/g, "");
   const results: (GeoResult | null)[] = items.map(() => null);
-  const queries = items.map((i) => [i.address, i.postal].filter(Boolean).join(", "));
+  const queries = items.map((i) => withProvince([i.address, i.postal].filter(Boolean).join(", ")));
   if (key) {
     for (let start = 0; start < items.length; start += 1000) {
       const chunk = queries.slice(start, start + 1000);
@@ -79,7 +93,8 @@ export async function geocodeMany(items: { address?: string; postal?: string }[]
           signal: AbortSignal.timeout(60_000),
         });
         if (!res.ok) {
-          lastGeocodeError = `Geocodio ${res.status}: ${(await res.text()).slice(0, 200)}`;
+          const body = (await res.text()).slice(0, 120);
+          lastGeocodeError = res.status === 403 ? `Geocodio says the key in Vercel is invalid (the saved value is ${describeGeocodioKey(key)}; a Geocodio key is 40).` : `Geocodio ${res.status}: ${body}`;
           console.error("[geocode]", lastGeocodeError);
           continue;
         }

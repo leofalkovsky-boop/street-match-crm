@@ -52,3 +52,17 @@ describe("Street Match alerts", () => {
     expect(isDue(alert({ active: false }), now)).toBe(false);
   });
 });
+
+import { describeGeocodioKey, withProvince } from "@/lib/geo";
+describe("geocoding helpers", () => {
+  it("adds Ontario only when missing", () => {
+    expect(withProvince("24 Buckthorn Road, Thornhill")).toBe("24 Buckthorn Road, Thornhill, ON");
+    expect(withProvince("5 Quance St, Barrie, ON")).toBe("5 Quance St, Barrie, ON");
+    expect(withProvince("5 Quance St, Barrie L4N 1A1")).toBe("5 Quance St, Barrie L4N 1A1");
+    expect(withProvince("3595 Pederson Cres, Regina, SK")).toContain("SK");
+  });
+  it("describes a key without showing it", () => {
+    expect(describeGeocodioKey("sk_live_abc")).toContain("other characters");
+    expect(describeGeocodioKey("a".repeat(40))).toBe("40 characters, letters a-f and digits only");
+  });
+});
