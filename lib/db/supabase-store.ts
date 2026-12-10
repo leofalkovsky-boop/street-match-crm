@@ -19,11 +19,36 @@ function fromRow<T>(row: Record<string, unknown>): T {
   return out as T;
 }
 
+/**
+ * Explains a wrong database key without ever printing it: reads only the key's
+ * kind, and for legacy keys the role and project they were issued for.
+ */
+export function describeKeyProblem(url: string, key: string): string | null {
+  const ref = url.match(/^https:\/\/([a-z0-9]+)\.supabase\.co$/)?.[1];
+  if (!ref) return "SUPABASE_URL should look like https://<project>.supabase.co";
+  if (key.startsWith("sb_publishable_")) return "SUPABASE_SERVICE_ROLE_KEY is the publishable key; use the service_role (or sb_secret_) key";
+  if (key.startsWith("sb_secret_")) return null;
+  const parts = key.split(".");
+  if (parts.length !== 3) return `SUPABASE_SERVICE_ROLE_KEY is not a Supabase key (expected 3 parts, found ${parts.length})`;
+  try {
+    const claims = JSON.parse(Buffer.from(parts[1], "base64url").toString()) as { role?: string; ref?: string };
+    if (claims.role !== "service_role") return `SUPABASE_SERVICE_ROLE_KEY has role "${claims.role}"; copy the service_role key instead`;
+    if (claims.ref && claims.ref !== ref) return `SUPABASE_SERVICE_ROLE_KEY belongs to project ${claims.ref}, but SUPABASE_URL is project ${ref}`;
+  } catch {
+    return "SUPABASE_SERVICE_ROLE_KEY could not be read; it may be cut off";
+  }
+  return null;
+}
+
 /** Production storage. Uses the service-role key, so it must only ever run on the server. */
 export class SupabaseStore implements Store {
   private db: SupabaseClient;
 
   constructor(url: string, serviceKey: string, private ownerId?: string) {
+    url = url.trim().replace(/\/+$/, "");
+    serviceKey = serviceKey.trim().replace(/^["']|["']$/g, "");
+    const problem = describeKeyProblem(url, serviceKey);
+    if (problem) console.error(`[supabase] ${problem}`);
     this.db = createClient(url, serviceKey, { auth: { persistSession: false } });
   }
 
