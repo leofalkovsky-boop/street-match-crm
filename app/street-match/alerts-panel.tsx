@@ -3,15 +3,16 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
-import { enrollWithAddress } from "@/lib/alert-actions";
+import { enrollWithAddress, placeOnMap } from "@/lib/alert-actions";
 import { parseCsvRows } from "@/lib/import/vcard";
 
-type Stats = { enrolled: number; active: number; sending: number; paused: number; noConsent: number; withAddressNotEnrolled: number };
+type Stats = { unmapped: number; enrolled: number; active: number; sending: number; paused: number; noConsent: number; withAddressNotEnrolled: number };
 
 /** Street Match alert totals, "enroll everyone with an address", and the AgentLocator Street Match import. */
 export function AlertsPanel({ stats }: { stats: Stats }) {
   const router = useRouter();
   const [msg, enroll, pending] = useActionState(enrollWithAddress, null);
+  const [mapMsg, place, placing] = useActionState(placeOnMap, null);
   const [imp, setImp] = useState("");
 
   async function importFile(file: File) {
@@ -73,12 +74,20 @@ export function AlertsPanel({ stats }: { stats: Stats }) {
             {pending ? "Enrolling…" : `Enroll everyone with an address (${stats.withAddressNotEnrolled.toLocaleString()})`}
           </button>
         </form>
+        {stats.unmapped ? (
+          <form action={place}>
+            <button className="btn !border-white/20 !bg-transparent !text-[#e9e4d6] hover:!border-gold" disabled={placing}>
+              {placing ? "Looking up addresses…" : `Place ${stats.unmapped.toLocaleString()} homes on the map`}
+            </button>
+          </form>
+        ) : null}
         <label className="btn cursor-pointer !border-white/20 !bg-transparent !text-[#e9e4d6] hover:!border-gold">
           Import a Street Match list
           <input type="file" accept=".psv,.txt,.csv" className="sr-only" onChange={(e) => e.target.files?.[0] && importFile(e.target.files[0])} />
         </label>
       </div>
       {msg ? <p role="status" className="mt-3 text-gold">{msg}</p> : null}
+      {mapMsg ? <p role="status" className="mt-3 text-gold">{mapMsg}</p> : null}
       {imp ? <p role="status" className="mt-3">{imp}</p> : null}
     </section>
   );

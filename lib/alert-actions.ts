@@ -104,3 +104,44 @@ export async function confirmCallTasks(form: FormData) {
   }
   refresh();
 }
+
+/** Places homes and contacts without a map location, in batches (Geocodio's free plan covers 2,500 a day). */
+export async function placeOnMap(_prev: string | null): Promise<string> {
+  const store = getStore();
+  const { geocodeMany, lastGeocodeError } = await import("@/lib/geo");
+  if (!process.env.GEOCODIO_API_KEY) return "The Geocodio key isn't set in Vercel, so addresses can't be looked up yet.";
+  const contacts = await store.list("contacts");
+  type Job = { contactId: string; alertId?: string; address: string; postal?: string };
+  const jobs: Job[] = [];
+  for (const c of contacts) {
+    if (c.address && c.addressType !== "work" && (c.lat == null || c.geoQuality === "approximate")) jobs.push({ contactId: c.id, address: c.address, postal: c.postal });
+    for (const a of c.homeAlerts ?? []) if (a.lat == null && a.address) jobs.push({ contactId: c.id, alertId: a.id, address: a.address, postal: a.postal });
+  }
+  if (!jobs.length) return "Every home is already on the map.";
+  const batch = jobs.slice(0, 1000);
+  const geo = await geocodeMany(batch.map((j) => ({ address: j.address, postal: j.postal })));
+  const err = (await import("@/lib/geo")).lastGeocodeError ?? lastGeocodeError;
+  const byContact = new Map(contacts.map((c) => [c.id, c]));
+  let placed = 0;
+  const patches = new Map<string, Partial<import("@/lib/types").Contact>>();
+  batch.forEach((j, i) => {
+    const g = geo[i];
+    if (!g) return;
+    const c = byContact.get(j.contactId)!;
+    const p = patches.get(c.id) ?? {};
+    if (j.alertId) {
+      const list = p.homeAlerts ?? c.homeAlerts ?? [];
+      p.homeAlerts = list.map((a) => (a.id === j.alertId ? { ...a, lat: g.lat, lng: g.lng } : a));
+      if (c.lat == null && c.address && c.address === j.address) Object.assign(p, { lat: g.lat, lng: g.lng, geoQuality: g.quality });
+    } else if (g.quality === "exact" || c.lat == null) {
+      Object.assign(p, { lat: g.lat, lng: g.lng, geoQuality: g.quality });
+    }
+    patches.set(c.id, p);
+    placed++;
+  });
+  for (const [id, p] of patches) await store.update("contacts", id, p);
+  refresh();
+  const left = jobs.length - batch.length;
+  if (err && !placed) return `Address lookup failed. ${err}`;
+  return `Placed ${placed.toLocaleString()} of ${batch.length.toLocaleString()} addresses on the map${left ? `; ${left.toLocaleString()} left, click again` : ""}.${err ? ` Note: ${err}` : ""}`;
+}

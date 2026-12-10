@@ -36,7 +36,8 @@ export async function geocode(address?: string, postal?: string): Promise<GeoRes
     try {
       const url = `https://api.geocod.io/v1.7/geocode?country=CA&limit=1&q=${encodeURIComponent(q)}&api_key=${key}`;
       const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
-      if (res.ok) {
+      if (!res.ok) console.error("[geocode]", res.status, (await res.text()).slice(0, 200));
+      else {
         const data = (await res.json()) as {
           results?: { location: { lat: number; lng: number }; accuracy: number; accuracy_type: string }[];
         };
@@ -58,6 +59,9 @@ export async function geocode(address?: string, postal?: string): Promise<GeoRes
  * Geocode many addresses at once (Geocodio batch: up to 10,000 per request).
  * Falls back to postal-area centres for anything not found, or when no key is set.
  */
+/** The last Geocodio problem seen (shown in the app so a bad key or an account issue isn't silent). */
+export let lastGeocodeError: string | null = null;
+
 export async function geocodeMany(items: { address?: string; postal?: string }[]): Promise<(GeoResult | null)[]> {
   const key = process.env.GEOCODIO_API_KEY;
   const results: (GeoResult | null)[] = items.map(() => null);
@@ -74,7 +78,12 @@ export async function geocodeMany(items: { address?: string; postal?: string }[]
           body: JSON.stringify(idx.map((i) => chunk[i])),
           signal: AbortSignal.timeout(60_000),
         });
-        if (!res.ok) continue;
+        if (!res.ok) {
+          lastGeocodeError = `Geocodio ${res.status}: ${(await res.text()).slice(0, 200)}`;
+          console.error("[geocode]", lastGeocodeError);
+          continue;
+        }
+        lastGeocodeError = null;
         const data = (await res.json()) as {
           results: { response: { results?: { location: { lat: number; lng: number }; accuracy: number; accuracy_type: string }[] } }[];
         };
@@ -85,8 +94,9 @@ export async function geocodeMany(items: { address?: string; postal?: string }[]
             results[start + idx[j]] = { lat: hit.location.lat, lng: hit.location.lng, quality: exact ? "exact" : "approximate" };
           }
         });
-      } catch {
-        // leave these for the fallback
+      } catch (e) {
+        lastGeocodeError = `Geocodio request failed: ${(e as Error).message}`;
+        console.error("[geocode]", lastGeocodeError);
       }
     }
   }

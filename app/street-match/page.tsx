@@ -23,6 +23,7 @@ export default async function StreetMatchPage({ searchParams }: PageProps<"/stre
   const first = (n: string) => n.split(" ")[0] || "there";
   const enrolled = contacts.flatMap((c) => (c.homeAlerts ?? []).map((a) => ({ c, a })));
   const stats = {
+    unmapped: enrolled.filter((x) => x.a.lat == null).length,
     enrolled: enrolled.length,
     active: enrolled.filter((x) => x.a.active).length,
     sending: enrolled.filter((x) => x.a.active && canEmail(x.c)).length,
