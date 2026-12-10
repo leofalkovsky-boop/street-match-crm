@@ -27,6 +27,8 @@ export interface ImportedContact {
   profileUrl?: string;
   /** Job title */
   title?: string;
+  /** Id in the old CRM */
+  externalId?: string;
 }
 
 export interface ImportSummary {
@@ -311,6 +313,8 @@ export function parseRows(rows: string[][]): ImportedContact[] {
       ["Call notes", g(r, ix.callNotes)],
       ["Tasks", g(r, ix.tasks)],
     ].filter(([, v]) => v);
+    const ext = g(r, ix.externalId);
+    if (ext) c.externalId = ext.slice(0, 80);
     const url = g(r, ix.profileUrl);
     if (/^https?:\/\//i.test(url)) c.profileUrl = url.slice(0, 300);
     const title = g(r, ix.title);

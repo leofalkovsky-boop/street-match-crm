@@ -28,6 +28,7 @@ const Row = z.object({
   history: z.string().max(20000).optional(),
   profileUrl: z.string().max(300).optional(),
   title: z.string().max(120).optional(),
+  externalId: z.string().max(80).optional(),
 });
 const Body = z.object({ source: z.string().trim().min(1).max(40).default("Phone contacts"), contacts: z.array(Row).min(1).max(500) });
 
@@ -36,8 +37,8 @@ export function stageFor(pipeline = "", leadType = "", fallback: ContactStage = 
   const p = pipeline.toLowerCase();
   const t = leadType.toLowerCase();
   if (/closed|past client|sold|won/.test(p)) return "Past client";
-  if (/sphere|friend|family|referral partner/.test(p + " " + t)) return "Sphere";
-  if (/active|showing|offer|appointment|hot/.test(p)) return /sell|list/.test(t) ? "Active seller" : "Active buyer";
+  if (/sphere|friend|family|referral partner|archived|^client$/.test(p) || /sphere|friend|family/.test(t)) return "Sphere";
+  if (/active|showing|offer|appointment|hot|prospect|contract/.test(p)) return /sell|list/.test(t) ? "Active seller" : "Active buyer";
   if (p || t) return "New lead";
   return fallback;
 }
@@ -71,6 +72,7 @@ export async function POST(req: Request) {
   if (!parsed.success) return Response.json({ error: "Invalid import batch" }, { status: 400 });
   const store = getStore();
   const existing = await store.list("contacts");
+  const takenExternal = new Set(existing.map((c) => c.externalId).filter(Boolean));
   // Every import is tagged with where it came from, so Leo can segment by platform.
   const platformTag = platformTagFor(parsed.data.source);
   const have = new Map<string, Contact | null>();
@@ -82,6 +84,9 @@ export async function POST(req: Request) {
   // Someone already in the CRM is kept as one contact; they just gain this platform's tag.
   const alsoTagged = new Map<string, Contact>();
   const fresh = parsed.data.contacts.filter((c) => {
+    // Re-importing the same export skips people already brought in from that system.
+    if (c.externalId && takenExternal.has(c.externalId)) return false;
+    if (c.externalId) takenExternal.add(c.externalId);
     const keys = [c.email?.toLowerCase(), digits(c.phone).length >= 10 ? digits(c.phone) : undefined].filter(Boolean) as string[];
     const match = keys.map((k) => have.get(k)).find((v) => v !== undefined);
     if (match !== undefined) {
@@ -98,7 +103,7 @@ export async function POST(req: Request) {
   const geo = await geocodeMany(toLocate);
 
   const now = nowIso();
-  const crm = parsed.data.source === "AgentLocator";
+  const crm = ["AgentLocator", "BoldTrail"].includes(parsed.data.source);
   const rows: Contact[] = fresh.map((c, i) => {
     const registered = c.registeredAt ? new Date(c.registeredAt) : undefined;
     // CASL: someone who asked about homes gives implied consent for 6 months after the inquiry.
@@ -123,6 +128,7 @@ export async function POST(req: Request) {
     score: "unknown",
     qualification: {},
     leadType: c.leadType,
+    externalId: c.externalId,
     tags: [...new Set([platformTag, ...(c.tags ?? [])])],
     city: c.city,
     customFields: customFieldsFor(c, parsed.data.source),

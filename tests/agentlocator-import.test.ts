@@ -59,3 +59,12 @@ describe("Facebook lead fields", () => {
     expect(l.message).toContain("0-3 months");
   });
 });
+
+describe("BoldTrail statuses", () => {
+  it("maps kvCORE statuses", () => {
+    expect(stageFor("Client", "Home Buyer", "New lead")).toBe("Sphere");
+    expect(stageFor("Active Lead", "Home Buyer")).toBe("Active buyer");
+    expect(stageFor("Closed", "")).toBe("Past client");
+    expect(stageFor("New Lead", "Rental")).toBe("New lead");
+  });
+});
