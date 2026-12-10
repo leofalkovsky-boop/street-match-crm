@@ -52,12 +52,19 @@ export class SupabaseStore implements Store {
     this.db = createClient(url, serviceKey, { auth: { persistSession: false } });
   }
 
+  /** Reads every matching row. Supabase returns at most 1,000 rows per request, so this pages through them. */
   async list<K extends CollectionName>(col: K, where?: Partial<Collections[K]>) {
-    let q = this.db.from(col).select("*");
-    for (const [k, v] of Object.entries(where ?? {})) if (v !== undefined) q = q.eq(snake(k), v as never);
-    const { data, error } = await q.limit(5000);
-    if (error) throw new Error(`${col}: ${error.message}`);
-    return (data ?? []).map((r) => fromRow<Collections[K]>(r));
+    const PAGE = 1000;
+    const out: Collections[K][] = [];
+    for (let from = 0; ; from += PAGE) {
+      let q = this.db.from(col).select("*");
+      for (const [k, v] of Object.entries(where ?? {})) if (v !== undefined) q = q.eq(snake(k), v as never);
+      const { data, error } = await q.order("id").range(from, from + PAGE - 1);
+      if (error) throw new Error(`${col}: ${error.message}`);
+      for (const r of data ?? []) out.push(fromRow<Collections[K]>(r));
+      if (!data || data.length < PAGE) break;
+    }
+    return out;
   }
 
   async get<K extends CollectionName>(col: K, id: string) {
