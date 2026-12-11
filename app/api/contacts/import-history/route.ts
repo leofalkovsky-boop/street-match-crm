@@ -197,19 +197,46 @@ export async function POST(req: Request) {
       }
       views += propertyViews.length;
 
-      // Timeline: add only entries not imported before.
+      // Timeline: add only entries not imported before. One AgentLocator email can go to several leads,
+      // so a copy on a second contact gets that lead's id appended to stay unique.
       const have = new Set((await store.list("activities", { contactId: c.id })).map((a) => a.externalId).filter(Boolean));
+      const alt = (ext: string) => `${ext}:${h.externalId}`.slice(0, 160);
       const rows: Activity[] = [];
       for (const a of activities) {
-        if (have.has(a.externalId)) {
+        if (have.has(a.externalId) || have.has(alt(a.externalId))) {
           skipped++;
           continue;
         }
         have.add(a.externalId);
         rows.push({ ...(a as Omit<Activity, "id" | "contactId" | "createdAt">), id: newId(), contactId: c.id, createdAt: now });
       }
-      for (let i = 0; i < rows.length; i += 500) await store.insertMany("activities", rows.slice(i, i + 500));
-      added += rows.length;
+      const isDup = (e: unknown) => /duplicate key|unique constraint/i.test(e instanceof Error ? e.message : String(e));
+      let inserted = 0;
+      for (let i = 0; i < rows.length; i += 500) {
+        const chunk = rows.slice(i, i + 500);
+        try {
+          await store.insertMany("activities", chunk);
+          inserted += chunk.length;
+        } catch (e) {
+          if (!isDup(e)) throw e;
+          for (const r of chunk) {
+            try {
+              await store.insert("activities", r);
+              inserted++;
+            } catch (e1) {
+              if (!isDup(e1)) throw e1;
+              try {
+                await store.insert("activities", { ...r, id: newId(), externalId: alt(r.externalId!) });
+                inserted++;
+              } catch (e2) {
+                if (!isDup(e2)) throw e2;
+                skipped++;
+              }
+            }
+          }
+        }
+      }
+      added += inserted;
     }
     return Response.json({ matched, created, added, skipped, views });
   } catch (err) {
