@@ -22,7 +22,7 @@ export function CampaignForm({ campaign }: { campaign?: Campaign }) {
         </div>
         <p className="text-sm text-mut">Based on the lead type (Home Buyer, Home Seller, Rental, Landlord…). If your assistant is chatting with them, the drip starts after its follow-ups end. Only one drip starts per kind.</p>
       </fieldset>
-      <p className="text-sm text-mut">Personalize with {"{first}"}, {"{name}"}, {"{address}"} and {"{agent}"}. Day 0 is the day someone is enrolled.</p>
+      <p className="text-sm text-mut">Personalize with {"{first}"}, {"{name}"}, {"{address}"}, {"{city}"} and {"{agent}"}. Day 0 is the day someone is enrolled.</p>
       <StepsEditor initial={campaign?.steps ?? []} />
       <button className="btn btn-pri justify-self-start">Save campaign</button>
     </form>

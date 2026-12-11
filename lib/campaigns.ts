@@ -1,9 +1,9 @@
 import type { CampaignStep, Contact, LeadKind } from "@/lib/types";
 
-export function fillTemplate(text: string, c: Pick<Contact, "name" | "address">, agent: string) {
+export function fillTemplate(text: string, c: Pick<Contact, "name" | "address"> & { city?: string }, agent: string) {
   const first = (c.name || "").split(" ")[0] || "there";
-  return text.replace(/\{(first|name|address|agent)\}/g, (_, k: string) =>
-    ({ first, name: c.name || "there", address: c.address || "your home", agent })[k] ?? "",
+  return text.replace(/\{(first|name|address|agent|city)\}/g, (_, k: string) =>
+    ({ first, name: c.name || "there", address: c.address || "your home", agent, city: c.city || "your area" })[k] ?? "",
   );
 }
 
