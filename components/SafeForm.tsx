@@ -19,6 +19,12 @@ export function SafeForm({ action, children, className, okText = "Saved" }: { ac
           await action(fd);
           ref.current?.reset();
           setState("ok");
+          // Close the "Add a task" panel so the new item (listed just above it) is in view.
+          const d = ref.current?.closest("details");
+          if (d) {
+            d.open = false;
+            d.scrollIntoView({ block: "end", behavior: "smooth" });
+          }
           setTimeout(() => setState((s) => (s === "ok" ? "idle" : s)), 2500);
         } catch {
           setState("error");

@@ -1,7 +1,7 @@
 import type { Contact, Task } from "@/lib/types";
 
 export const PAGE_SIZE = 50;
-export const SORTS = { newest: "Newest first", oldest: "Oldest first", name: "Name A–Z", contacted: "Least recently contacted", priority: "Priority" } as const;
+export const SORTS = { active: "Most active lately", newest: "Newest first", oldest: "Oldest first", name: "Name A–Z", contacted: "Least recently contacted", priority: "Priority" } as const;
 export type SortKey = keyof typeof SORTS;
 
 export interface ContactFilter {
@@ -83,6 +83,8 @@ export function applyFilter(contacts: Contact[], f: ContactFilter, counts: Map<s
     name: (a, b) => a.name.localeCompare(b.name),
     contacted: (a, b) => (a.lastContactedAt ?? "").localeCompare(b.lastContactedAt ?? "") || a.name.localeCompare(b.name),
     priority: (a, b) => (a.priority ?? 9) - (b.priority ?? 9) || b.createdAt.localeCompare(a.createdAt),
+    // Last time they were on your websites (AgentLocator history), most recent first; never-active last.
+    active: (a, b) => (b.lastActiveAt ?? "").localeCompare(a.lastActiveAt ?? "") || (b.propertyViews?.length ?? 0) - (a.propertyViews?.length ?? 0),
   };
   return out.sort(by[f.sort ?? "newest"]);
 }

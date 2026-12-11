@@ -26,6 +26,7 @@ async function removeSamples() {
 
 const STAGES = ["New lead", "Active buyer", "Active seller", "Past client", "Sphere"];
 const PINS: [string, string][] = [
+  ["sort=active", "🔥 Most active lately"],
   ["priority=1", "1st priority"],
   ["priority=2", "2nd priority"],
   ["priority=3", "3rd priority"],

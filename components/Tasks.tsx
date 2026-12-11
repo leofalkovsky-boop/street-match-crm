@@ -93,7 +93,7 @@ export function TaskRow({ task, contact, showContact = true }: { task: Task; con
 export function NewTaskForm({ contacts, contactId, dealId }: { contacts?: Contact[]; contactId?: string; dealId?: string }) {
   return (
     <details className="rounded border border-line p-3">
-      <summary className="cursor-pointer font-semibold">Add a task</summary>
+      <summary className="cursor-pointer font-semibold">+ Add a task</summary>
       <SafeForm action={saveTask} className="mt-3 grid gap-3" okText="Task added">
         <label className="grid gap-1 text-sm font-medium">
           What needs doing

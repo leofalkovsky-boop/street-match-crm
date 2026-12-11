@@ -2,7 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { getStore } from "@/lib/db";
 import { addDays, daysSince, fmtDay, money, todayToronto } from "@/lib/dates";
-import { Shell } from "@/components/Shell";
+import { Shell, when } from "@/components/Shell";
 import { NewTaskForm, TaskRow } from "@/components/Tasks";
 import type { Task } from "@/lib/types";
 
@@ -25,6 +25,11 @@ export default async function TodayPage() {
   const today = open.filter((x) => x.due === t).sort(order);
   const week = open.filter((x) => x.due && x.due > t && x.due <= addDays(t, 7)).sort(order);
   const undated = open.filter((x) => !x.due);
+  const weekAgo = addDays(t, -7);
+  const activeLately = contacts
+    .filter((c) => c.lastActiveAt && c.lastActiveAt.slice(0, 10) >= weekAgo && !c.unsubscribedAt)
+    .sort((a, b) => (b.lastActiveAt ?? "").localeCompare(a.lastActiveAt ?? ""))
+    .slice(0, 8);
   const later = open.filter((x) => x.due && x.due > addDays(t, 7)).sort(order);
   const doneToday = tasks.filter((x) => x.done && x.doneAt === t);
 
@@ -138,6 +143,25 @@ export default async function TodayPage() {
                 ))}
               </ul>
               <Link href="/street-match" className="mt-2 inline-block text-acc">Open Street Match</Link>
+            </section>
+          ) : null}
+
+          {activeLately.length ? (
+            <section>
+              <h2 className="text-lg">Most active this week</h2>
+              <ul className="mt-2 divide-y divide-line">
+                {activeLately.map((c) => (
+                  <li key={c.id} className="py-2">
+                    <Link href={`/contacts/${c.id}`} className="font-semibold text-acc">{c.name}</Link>
+                    <span className="block text-sm text-mut">
+                      Active {when(c.lastActiveAt)}
+                      {c.propertyViews?.length ? ` · ${c.propertyViews.length} homes viewed` : ""}
+                      {c.propertyViews?.[0] ? ` · last: ${c.propertyViews[0].address}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <Link href="/contacts?sort=active" className="mt-2 inline-block text-acc">See all by activity</Link>
             </section>
           ) : null}
 
