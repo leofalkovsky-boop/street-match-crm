@@ -52,10 +52,10 @@ export async function sendEmail(to: string, subject: string, body: string, s: Se
 }
 
 /** Deliver a message to a lead on its channel. Chat messages are picked up by the widget, so they're "sent" once stored. */
-export async function deliver(channel: Channel, contact: Contact, body: string, s: Settings): Promise<SendResult> {
+export async function deliver(channel: Channel, contact: Contact, body: string, s: Settings, subject?: string): Promise<SendResult> {
   if (channel === "chat") return { status: "sent" };
   if (channel === "sms") return sendSms(contact.phone ?? "", body);
-  return sendEmail(contact.email ?? "", `Your home plans, ${(contact.name || "").split(" ")[0] || "there"}`, body, s);
+  return sendEmail(contact.email ?? "", subject || `Your home plans, ${(contact.name || "").split(" ")[0] || "there"}`, body, s);
 }
 
 /** Alert Leo: by text if his mobile is set and Twilio is live, otherwise by email, otherwise logged only. */

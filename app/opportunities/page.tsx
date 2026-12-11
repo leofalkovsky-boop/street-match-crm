@@ -56,7 +56,10 @@ export default async function OpportunitiesPage() {
         return (
           <section key={kind} className="panel mt-4">
             <h2 className="panel-h">{OPP_LABELS[kind].title} · {list.length}</h2>
-            <p className="px-4 pt-3 text-sm text-mut">{OPP_LABELS[kind].about}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
+              <p className="text-sm text-mut">{OPP_LABELS[kind].about}</p>
+              <Link href={`/outreach?ids=${list.map((o) => o.contactId).join(",")}&goal=${kind === "renew-now" || kind === "rate-hold" ? "renewal" : "mortgage"}`} className="btn">💬 Check in with all {list.length}</Link>
+            </div>
             <ul className="divide-y divide-line">
               {list.map((o) => (
                 <li key={o.contactId + kind} className="flex flex-wrap items-start gap-3 px-4 py-3">

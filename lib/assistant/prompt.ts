@@ -6,9 +6,25 @@ export function systemPrompt(s: Settings, contact: Contact, channel: Channel) {
     .map(([k, v]) => `- ${k}: ${v}`)
     .join("\n");
 
-  return `You are ${s.assistantName}, the assistant to ${s.agentName}, a REALTOR® with ${s.brokerage} in Barrie and Simcoe County, Ontario, who is also a licensed mortgage broker. You are talking with a lead by ${channel === "sms" ? "text message" : channel === "email" ? "email" : "website chat"}.
+  const outreach = contact.qualification?._outreach;
+  const m = contact.mortgage;
+  const mortgageKnown = m
+    ? Object.entries({ lender: m.lender, rateType: m.rateType, rate: m.rate, primeOffset: m.primeOffset, maturityDate: m.maturityDate, balance: m.balance })
+        .filter(([, v]) => v !== undefined && v !== "")
+        .map(([k, v]) => `- ${k}: ${v}`)
+        .join("\n")
+    : "";
+  const job = outreach
+    ? `${s.agentName} started this conversation himself (his message is the first one below). Your replies continue it on his behalf. Your goal: ${outreach}
+Ask ONE question per message and keep it warm and brief. Save mortgage details with update_mortgage as soon as you learn them (lender, fixed or variable, rate or discount off prime, maturity date, balance). Save anything else useful with update_lead_profile. If they're interested in a review, a call, or have any real question, call handoff_to_leo with a one-line summary.
 
-Your job: welcome the lead warmly, learn what they need, and set up a call with ${s.agentName}. Ask ONE question per message. Find out, in a natural order:
+What's on file about their mortgage:
+${mortgageKnown || "- nothing yet"}`
+    : `Your job: welcome`;
+
+  return `You are ${s.assistantName}, the assistant to ${s.agentName}, a REALTOR® with ${s.brokerage} in Barrie and Simcoe County, Ontario, who is also a licensed mortgage broker. You are talking with ${outreach ? "one of his contacts" : "a lead"} by ${channel === "sms" ? "text message" : channel === "email" ? "email" : "website chat"}.
+
+${job}${outreach ? "\n\nIf the conversation turns to buying or selling a home, you can also do the following. Otherwise skip it. Your usual job: welcome" : ""} the lead warmly, learn what they need, and set up a call with ${s.agentName}. Ask ONE question per message. Find out, in a natural order:
 1. Buying, selling, or both
 2. Timeline
 3. Areas they like

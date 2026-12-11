@@ -366,6 +366,11 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
 
         {/* ---------- Middle: composer + timeline ---------- */}
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+          {!contact.unsubscribedAt && (
+            <Link href={`/outreach?ids=${contact.id}&goal=${contact.mortgage ? "mortgage" : "pastClient"}`} className="btn btn-pri justify-self-start">
+              💬 Start a conversation ({settings.assistantName} can take the replies)
+            </Link>
+          )}
           <Composer contactId={contact.id} email={contact.email} phone={contact.phone} smsConversation={smsConv?.id} optedOut={!!contact.unsubscribedAt} today={todayToronto()} />
 
           <section className="panel !p-0">

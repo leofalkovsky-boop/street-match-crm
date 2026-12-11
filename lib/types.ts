@@ -14,6 +14,8 @@ export interface Qualification {
   homeToSell?: "yes" | "no";
   bestContact?: string;
   needsMortgage?: "yes";
+  /** Set when Leo started the conversation: what Ava should aim for in her replies. */
+  _outreach?: string;
 }
 
 export interface Contact {

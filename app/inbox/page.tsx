@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { getStore } from "@/lib/db";
 import { AiPill, ScorePill, Shell, channelName, when } from "@/components/Shell";
 
-export default async function Inbox() {
+export default async function Inbox({ searchParams }: { searchParams: Promise<{ started?: string }> }) {
   await connection();
   const store = getStore();
   const [convs, contacts, messages, settings] = await Promise.all([
@@ -12,6 +12,7 @@ export default async function Inbox() {
     store.list("messages"),
     store.getSettings(),
   ]);
+  const started = (await searchParams).started;
   const byContact = new Map(contacts.map((c) => [c.id, c]));
   const rows = convs
     .map((c) => {
@@ -34,6 +35,11 @@ export default async function Inbox() {
       title="Inbox"
       sub={`${settings.assistantName} is ${settings.assistantEnabled ? "on" : "off"} (${ai}) · ${live ? "messages send for real" : "test mode: nothing is sent to real people"}`}
     >
+      {started !== undefined && (
+        <p className="mb-4 rounded border border-gold bg-gold-soft px-4 py-3 text-sm">
+          ✓ Started {started} conversation{started === "1" ? "" : "s"}{live ? "" : " (test mode: saved, not actually sent)"}. Replies will show up here.
+        </p>
+      )}
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           [needYou, "need you now", needYou ? "text-bad" : ""],

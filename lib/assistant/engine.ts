@@ -6,7 +6,8 @@ import { alertLeo, deliver } from "@/lib/channels";
 import { openingMessage, systemPrompt } from "./prompt";
 import { draftProblem, fitSms, handoffReason, isOptOut, notifyReason, quietHoursDelay, scoreFromTimeline } from "./rules";
 import { demoReply } from "./demo";
-import type { Channel, Contact, Conversation, LeadScore, Message, Qualification, Settings } from "@/lib/types";
+import type { Channel, Contact, Conversation, LeadScore, Message, MortgageInfo, Qualification, Settings } from "@/lib/types";
+import { todayToronto } from "@/lib/dates";
 
 export const CHAT_MODEL = process.env.ASSISTANT_MODEL || "claude-sonnet-5-5";
 
@@ -195,7 +196,15 @@ async function respond(conversationId: string, text: string): Promise<Message | 
     await alertLeo(s, `💰 ${contact.name || "A lead"} also needs a mortgage. ${contact.phone ?? contact.email ?? ""} ${process.env.APP_URL ? `${process.env.APP_URL}/inbox/${conv.id}` : ""}`.trim());
   }
 
-  // 4. Ask the model (or the demo script).
+  // 4. Without the AI connected, a reply to Leo's own check-in goes straight back to him.
+  if (!process.env.ANTHROPIC_API_KEY && contact.qualification?._outreach) {
+    const first = s.agentName.split(" ")[0];
+    const msg = await send(conv, contact, `Thanks for getting back to us! I've passed your message to ${first} and he'll reply personally, shortly.`, "ai", { model: "rule" });
+    await handOff(conv, contact, "Replied to your check-in", text.slice(0, 140));
+    return msg;
+  }
+
+  // 5. Ask the model (or the demo script).
   const history = (await store.list("messages", { conversationId: conv.id }))
     .filter((m) => m.author !== "system" && m.status !== "blocked")
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -215,6 +224,13 @@ async function respond(conversationId: string, text: string): Promise<Message | 
     contact = await store.update("contacts", contact.id, { qualification, score: score === "unknown" ? contact.score : score });
   } else if (out.score) {
     contact = await store.update("contacts", contact.id, { score: out.score });
+  }
+  if ("mortgage" in out && out.mortgage && Object.keys(out.mortgage).length) {
+    const note = `[From ${s.assistantName}'s chat ${todayToronto()}]`;
+    const prev = contact.mortgage ?? {};
+    contact = await store.update("contacts", contact.id, {
+      mortgage: { ...prev, ...out.mortgage, notes: [prev.notes, note].filter(Boolean).join("\n"), updatedAt: nowIso() },
+    });
   }
   if (out.lastAsked !== undefined) conv = await store.update("conversations", conv.id, { lastAsked: out.lastAsked });
 
@@ -277,6 +293,7 @@ async function acknowledgeWhileWaiting(conv: Conversation, contact: Contact, tex
 export interface TurnResult {
   reply: string;
   profile?: Partial<Qualification>;
+  mortgage?: Partial<MortgageInfo>;
   score?: LeadScore;
   handoff?: { reason: string; summary?: string };
   optOut?: boolean;
@@ -332,6 +349,21 @@ const TOOLS: Anthropic.Tool[] = [
     },
   },
   { name: "opt_out", description: "The lead asked to stop receiving messages.", input_schema: { type: "object", properties: {} } },
+  {
+    name: "update_mortgage",
+    description: "Save details of the contact's current mortgage that they told you. Only include what they said. Dates as YYYY-MM-DD (use the 1st of the month if they only give a month).",
+    input_schema: {
+      type: "object",
+      properties: {
+        lender: { type: "string" },
+        rateType: { type: "string", enum: ["fixed", "variable", "adjustable", "heloc"] },
+        rate: { type: "number", description: "Interest rate in %, e.g. 4.29" },
+        primeOffset: { type: "number", description: "For variable: discount off prime in %, e.g. -0.9" },
+        maturityDate: { type: "string" },
+        balance: { type: "number", description: "Current balance in dollars" },
+      },
+    },
+  },
 ];
 
 async function claudeTurn(s: Settings, contact: Contact, conv: Conversation, history: Message[]): Promise<TurnResult> {
@@ -345,7 +377,8 @@ async function claudeTurn(s: Settings, contact: Contact, conv: Conversation, his
     else messages.push({ role, content: m.body });
   }
   // The API expects the conversation to start with the user; the opening message is ours.
-  if (messages[0]?.role === "assistant") messages.unshift({ role: "user", content: "(The lead filled in a form on the website.)" });
+  if (messages[0]?.role === "assistant")
+    messages.unshift({ role: "user", content: contact.qualification?._outreach ? `(${s.agentName} reached out first.)` : "(The lead filled in a form on the website.)" });
 
   for (let i = 0; i < 4; i++) {
     const res = await client.messages.create({
@@ -375,6 +408,7 @@ async function claudeTurn(s: Settings, contact: Contact, conv: Conversation, his
       else if (t.name === "set_lead_score") result.score = input.score as LeadScore;
       else if (t.name === "handoff_to_leo") result.handoff = { reason: String(input.reason), summary: input.summary ? String(input.summary) : undefined };
       else if (t.name === "opt_out") result.optOut = true;
+      else if (t.name === "update_mortgage") result.mortgage = { ...result.mortgage, ...cleanMortgage(input) };
       else if (t.name === "search_listings") output = JSON.stringify(await searchListings(input));
       results.push({ type: "tool_result", tool_use_id: t.id, content: output });
     }
@@ -394,4 +428,16 @@ async function searchListings(q: Record<string, unknown>) {
     .filter((l) => !q.minBeds || (l.beds ?? 0) >= Number(q.minBeds))
     .slice(0, 5)
     .map((l) => ({ address: l.address, city: l.city, price: l.price, beds: l.beds, baths: l.baths, url: l.url }));
+}
+
+/** Keep only sensible mortgage values from the model. */
+function cleanMortgage(i: Record<string, unknown>): Partial<MortgageInfo> {
+  const out: Partial<MortgageInfo> = {};
+  if (typeof i.lender === "string" && i.lender.trim()) out.lender = i.lender.trim().slice(0, 80);
+  if (typeof i.rateType === "string" && ["fixed", "variable", "adjustable", "heloc"].includes(i.rateType)) out.rateType = i.rateType as MortgageInfo["rateType"];
+  if (typeof i.rate === "number" && i.rate > 0 && i.rate < 25) out.rate = Math.round(i.rate * 1000) / 1000;
+  if (typeof i.primeOffset === "number" && Math.abs(i.primeOffset) < 5) out.primeOffset = Math.round(i.primeOffset * 1000) / 1000;
+  if (typeof i.maturityDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(i.maturityDate)) out.maturityDate = i.maturityDate;
+  if (typeof i.balance === "number" && i.balance > 1000 && i.balance < 50_000_000) out.balance = Math.round(i.balance);
+  return out;
 }
