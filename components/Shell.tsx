@@ -62,22 +62,21 @@ export function Shell({
   const width = wide ? "max-w-none" : "max-w-[1440px]";
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-40 flex h-[50px] items-center border-b border-line bg-card">
-        <Link href="/contacts" aria-label="Leads" className="flex h-[50px] w-[62px] shrink-0 items-center justify-center bg-acc text-white">
+      <header className="sticky top-0 z-40 flex h-[56px] items-center bg-navy text-white shadow-[0_1px_0_rgb(201_169_92/0.35)]">
+        <Link href="/contacts" aria-label="Leads" className="flex h-[56px] w-[62px] shrink-0 items-center justify-center text-gold hover:bg-white/5">
           <Icon name="menu" className="h-6 w-6" />
         </Link>
         <Link href="/" className="ml-3 flex shrink-0 items-baseline gap-1.5 pr-4">
-          <span className="text-[17px] font-semibold tracking-tight text-[#4a5563]">STREET</span>
-          <span className="text-[17px] font-semibold tracking-tight text-acc">MATCH</span>
-          <span className="hidden text-[11px] text-mut sm:inline">· Leo Falkovsky</span>
+          <span className="font-serif text-[21px] font-semibold tracking-tight text-white">Street <span className="italic text-gold">Match</span></span>
+          <span className="hidden text-[11px] uppercase tracking-[0.16em] text-[#aeb7c7] sm:inline">Leo Falkovsky</span>
         </Link>
-        <div className="hidden min-w-0 flex-1 items-center gap-6 overflow-x-auto pl-4 text-[13px] font-medium uppercase tracking-wide text-acc md:flex">{actions}</div>
-        <nav aria-label="Shortcuts" className="ml-auto flex items-center gap-1 pr-3 text-acc">
-          <Link href="/inbox" className="grid h-10 w-10 place-items-center rounded hover:bg-acc2" aria-label="Inbox"><Icon name="inbox" /></Link>
-          <Link href="/" className="grid h-10 w-10 place-items-center rounded hover:bg-acc2" aria-label="Today's tasks"><Icon name="calendar" /></Link>
-          <Link href="/emails" className="grid h-10 w-10 place-items-center rounded hover:bg-acc2" aria-label="Emails"><Icon name="emails" /></Link>
+        <div className="hidden min-w-0 flex-1 items-center gap-6 overflow-x-auto pl-4 text-[12px] font-semibold uppercase tracking-[0.1em] text-[#d9dee8] md:flex [&_a:hover]:text-gold">{actions}</div>
+        <nav aria-label="Shortcuts" className="ml-auto flex items-center gap-1 pr-3 text-[#d9dee8]">
+          <Link href="/inbox" className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/10 hover:text-gold" aria-label="Inbox"><Icon name="inbox" /></Link>
+          <Link href="/" className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/10 hover:text-gold" aria-label="Today's tasks"><Icon name="calendar" /></Link>
+          <Link href="/emails" className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/10 hover:text-gold" aria-label="Emails"><Icon name="emails" /></Link>
           <form action="/api/logout" method="post">
-            <button className="grid h-10 w-10 place-items-center rounded hover:bg-acc2" aria-label="Sign out" title="Sign out"><Icon name="out" /></button>
+            <button className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/10 hover:text-gold" aria-label="Sign out" title="Sign out"><Icon name="out" /></button>
           </form>
         </nav>
       </header>
@@ -92,7 +91,7 @@ export function Shell({
       </nav>
 
       {/* Desktop: icon rail that widens on hover or keyboard focus to show labels. */}
-      <aside className="group fixed bottom-0 left-0 top-[50px] z-30 hidden w-[62px] overflow-hidden border-r border-line bg-card transition-[width] duration-150 hover:w-52 hover:shadow-xl focus-within:w-52 focus-within:shadow-xl lg:block">
+      <aside className="group fixed bottom-0 left-0 top-[56px] z-30 hidden w-[62px] overflow-hidden bg-navy2 pt-2 transition-[width] duration-150 hover:w-52 hover:shadow-xl focus-within:w-52 focus-within:shadow-xl lg:block">
         <nav aria-label="CRM sections">
           {TABS.map((t) => (
             <Link key={t.href} href={t.href} aria-current={active === t.href ? "page" : undefined} className="rail-link" title={t.label}>
@@ -104,10 +103,10 @@ export function Shell({
       </aside>
 
       <div className="min-w-0 lg:pl-[62px]">
-        {actions ? <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-line bg-card px-4 py-2 text-[13px] font-medium uppercase tracking-wide text-acc md:hidden">{actions}</div> : null}
+        {actions ? <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-line bg-card px-4 py-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-acc md:hidden">{actions}</div> : null}
         {title ? (
           <div className={`mx-auto ${width} px-4 pt-5 sm:px-6`}>
-            <h1 className="text-[22px]">{title}</h1>
+            <h1 className="font-serif text-[30px] font-semibold text-navy dark:text-ink">{title}</h1>
             {sub ? <div className="mt-1 text-[14px] text-mut">{sub}</div> : null}
           </div>
         ) : null}

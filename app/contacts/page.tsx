@@ -73,8 +73,8 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
     const icon = PIN_ICON[q];
     return (
       <Link key={key} href={on ? "/contacts" : `/contacts?${q}`} aria-current={on ? "true" : undefined}
-        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-[3px] text-[13px] ${on ? "border-[#2f8ad8] bg-[#2f8ad8] text-white" : "border-[#cfd5dd] bg-[#eef0f3] text-[#6b7480] hover:border-[#2f8ad8] hover:text-[#2f8ad8] dark:border-line dark:bg-soft"}`}>
-        {icon ? <span className={/\d/.test(icon) ? "grid h-4 w-4 place-items-center rounded-[3px] bg-[#5b9bd5] text-[10px] font-bold text-white" : ""}>{icon}</span> : null}
+        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-[3px] text-[13px] ${on ? "border-[var(--acc)] bg-[var(--acc)] text-white" : "border-[var(--line)] bg-[var(--soft)] text-[var(--mut)] hover:border-[var(--acc)] hover:text-[var(--acc)] dark:border-line dark:bg-soft"}`}>
+        {icon ? <span className={/\d/.test(icon) ? "grid h-4 w-4 place-items-center rounded-[3px] bg-[var(--navy)] text-[10px] font-bold text-white" : ""}>{icon}</span> : null}
         {label}
       </Link>
     );
@@ -83,25 +83,25 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
   const from = shown.length ? (current - 1) * size + 1 : 0;
   const pager =
     pages > 1 ? (
-      <nav aria-label="Pages" className="flex flex-wrap items-center gap-1 text-[13px] text-[#3c4450] dark:text-ink">
-        {current > 1 ? <Link className="px-2 py-1 hover:text-[#2f8ad8]" href={pageLink(current - 1)}>← PREV</Link> : <span className="px-2 py-1 text-[#b8bec6]">← PREV</span>}
+      <nav aria-label="Pages" className="flex flex-wrap items-center gap-1 text-[13px] text-[var(--ink)] dark:text-ink">
+        {current > 1 ? <Link className="px-2 py-1 hover:text-[var(--acc)]" href={pageLink(current - 1)}>← PREV</Link> : <span className="px-2 py-1 text-[#b8bec6]">← PREV</span>}
         {pageNums.map((n, i) => (
           <span key={n} className="flex items-center gap-1">
             {i && n - pageNums[i - 1] > 1 ? <span className="px-1">…</span> : null}
-            <Link href={pageLink(n)} aria-current={n === current ? "page" : undefined} className={`grid h-7 min-w-7 place-items-center rounded-full px-1.5 ${n === current ? "bg-[#2f8ad8] text-white" : "hover:text-[#2f8ad8]"}`}>{n}</Link>
+            <Link href={pageLink(n)} aria-current={n === current ? "page" : undefined} className={`grid h-7 min-w-7 place-items-center rounded-full px-1.5 ${n === current ? "bg-[var(--acc)] text-white" : "hover:text-[var(--acc)]"}`}>{n}</Link>
           </span>
         ))}
-        {current < pages ? <Link className="px-2 py-1 hover:text-[#2f8ad8]" href={pageLink(current + 1)}>NEXT →</Link> : <span className="px-2 py-1 text-[#b8bec6]">NEXT →</span>}
+        {current < pages ? <Link className="px-2 py-1 hover:text-[var(--acc)]" href={pageLink(current + 1)}>NEXT →</Link> : <span className="px-2 py-1 text-[#b8bec6]">NEXT →</span>}
       </nav>
     ) : null;
-  const toolbarBtn = "flex cursor-pointer list-none items-center gap-1.5 text-[14px] font-semibold tracking-wide text-[#2f8ad8] uppercase hover:text-[#1d6fb8]";
+  const toolbarBtn = "flex cursor-pointer list-none items-center gap-1.5 text-[14px] font-semibold tracking-wide text-[var(--acc)] uppercase hover:text-[var(--navy)]";
   const chevron = <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M6 9l6 6 6-6" /></svg>;
 
   return (
     <Shell wide active="/contacts">
-      <div className="overflow-hidden rounded border border-[#e2e5ea] bg-card shadow-sm dark:border-line">
+      <div className="overflow-hidden rounded border border-[var(--line)] bg-card shadow-sm dark:border-line">
         {/* Toolbar, as in AgentLocator */}
-        <div className="flex flex-wrap items-start gap-x-8 gap-y-2 border-b border-[#e7e9ee] px-4 py-3 dark:border-line">
+        <div className="flex flex-wrap items-start gap-x-8 gap-y-2 border-b border-[var(--line)] px-4 py-3 dark:border-line">
           <details className="group">
             <summary className={toolbarBtn}><svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 text-[#e2a030]" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4" /></svg>Apply actions {chevron}</summary>
             <div className="mt-3 w-[min(56rem,85vw)]">
@@ -110,10 +110,10 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
           </details>
           <details className="group">
             <summary className={toolbarBtn}><svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 5h18l-7 8v6l-4 2v-8z" /></svg>Apply saved filter {chevron}</summary>
-            <div className="mt-3 min-w-[16rem] rounded-lg border border-[#e2e5ea] p-2 dark:border-line">
+            <div className="mt-3 min-w-[16rem] rounded-lg border border-[var(--line)] p-2 dark:border-line">
               {saved.length ? saved.map((sv) => (
-                <div key={sv.id} className="flex items-center justify-between gap-3 rounded px-2 py-1.5 hover:bg-[#eef4fb] dark:hover:bg-soft">
-                  <Link href={`/contacts?${sv.query}`} className="text-[14px] text-[#2f8ad8]">{sv.name}</Link>
+                <div key={sv.id} className="flex items-center justify-between gap-3 rounded px-2 py-1.5 hover:bg-[var(--acc2)] dark:hover:bg-soft">
+                  <Link href={`/contacts?${sv.query}`} className="text-[14px] text-[var(--acc)]">{sv.name}</Link>
                   <form action={deleteFilter}>
                     <input type="hidden" name="id" value={sv.id} />
                     <button className="text-mut hover:text-bad" aria-label={`Remove saved filter ${sv.name}`}>×</button>
@@ -134,7 +134,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
         </div>
 
         {/* Pinned filters */}
-        <nav aria-label="Pinned filters" className="flex flex-wrap items-center gap-1.5 border-b border-[#e7e9ee] px-4 py-2.5 dark:border-line">
+        <nav aria-label="Pinned filters" className="flex flex-wrap items-center gap-1.5 border-b border-[var(--line)] px-4 py-2.5 dark:border-line">
           <span className="mr-1 text-[14px] text-ink">📌 Pinned:</span>
           {PINS.map(([q, l]) => pin(q, l, q))}
           {tags.filter((t) => ["AgentLocator", "BoldTrail", "LinkedIn", "KITS", "Facebook", "Phone contacts"].includes(t)).map((t) => pin(`tag=${encodeURIComponent(t)}`, t, `t-${t}`))}
@@ -142,9 +142,9 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
         </nav>
 
         {/* Filters */}
-        <details className="border-b border-[#e7e9ee] bg-[#f7f8fa] dark:border-line dark:bg-soft" open={isFiltered(f) || undefined}>
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 px-4 py-3 text-[14px] font-semibold tracking-wide text-[#3c4450] uppercase dark:text-ink">
-            <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 text-[#2f8ad8]" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 5h18l-7 8v6l-4 2v-8z" /></svg>Filters {chevron}
+        <details className="border-b border-[var(--line)] bg-[var(--soft)] dark:border-line dark:bg-soft" open={isFiltered(f) || undefined}>
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 px-4 py-3 text-[14px] font-semibold tracking-wide text-[var(--ink)] uppercase dark:text-ink">
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 text-[var(--acc)]" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 5h18l-7 8v6l-4 2v-8z" /></svg>Filters {chevron}
           </summary>
           <div className="px-4 pb-4">
             <form className="grid gap-2 sm:flex sm:flex-wrap" action="/contacts">
@@ -178,27 +178,27 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
           {keep.map(([k2, v]) => <input key={k2} type="hidden" name={k2} value={v} />)}
           <AutoSelect name="sort" label="Sort" value={f.sort ?? "newest"} options={Object.entries(SORTS)} />
           <AutoSelect name="size" label="Rows per page" value={String(size)} options={[["10", "10"], ["25", "25"], ["50", "50"], ["100", "100"]]} />
-          <div className="ml-auto flex w-full items-center overflow-hidden rounded-full border border-[#cfd5dd] bg-card sm:w-[28rem] dark:border-line">
-            <svg viewBox="0 0 24 24" aria-hidden="true" className="ml-3 h-4 w-4 shrink-0 text-[#6b7480]" fill="none" stroke="currentColor" strokeWidth="2"><path d={ICONS.search} /></svg>
+          <div className="ml-auto flex w-full items-center overflow-hidden rounded-full border border-[var(--line)] bg-card sm:w-[28rem] dark:border-line">
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="ml-3 h-4 w-4 shrink-0 text-[var(--mut)]" fill="none" stroke="currentColor" strokeWidth="2"><path d={ICONS.search} /></svg>
             <label htmlFor="q" className="sr-only">Search leads</label>
             <input id="q" name="q" type="search" defaultValue={f.q} placeholder="Enter search criteria..." className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-[14px] italic outline-none" />
-            <button className="rounded-full bg-[#2f8ad8] px-8 py-1.5 text-[14px] text-white hover:bg-[#1d6fb8]">Search</button>
+            <button className="rounded-full bg-[var(--acc)] px-8 py-1.5 text-[14px] text-white hover:bg-[var(--navy)]">Search</button>
           </div>
         </form>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px] text-[#3c4450] dark:text-ink">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px] text-[var(--ink)] dark:text-ink">
           <span>Showing {from.toLocaleString()}-{((current - 1) * size + shown.length).toLocaleString()} of {matching.length.toLocaleString()}</span>
           {pager}
         </div>
 
         {shown.length ? (
           <div className="overflow-x-auto px-4 pb-2">
-            <table className="w-full border-collapse border border-[#e2e5ea] text-[15px] dark:border-line">
+            <table className="w-full border-collapse border border-[var(--line)] text-[15px] dark:border-line">
               <thead>
-                <tr className="bg-[#f3f4f7] text-left text-[12px] text-[#3c4450] uppercase dark:bg-soft dark:text-ink">
-                  <th className="border-b border-[#e2e5ea] px-3 py-3 text-center dark:border-line"><SelectPage /></th>
-                  {["Info", "Pipeline/Status/Type", "Reg/Source", "Price/City", "Timeline", "Activity", "Last contact", "Tasks", "Assigned"].map((h) => (
-                    <th key={h} className="border-b border-l border-[#e2e5ea] px-3 py-3 font-semibold whitespace-nowrap dark:border-line">
+                <tr className="bg-[var(--soft)] text-left text-[12px] text-[var(--ink)] uppercase dark:bg-soft dark:text-ink">
+                  <th className="border-b border-[var(--line)] px-3 py-3 text-center dark:border-line"><SelectPage /></th>
+                  {["Info", "Pipeline/Status/Type", "Reg/Source", "Price/City", "Timeline", "Activity", "Last contact", "Tasks"].map((h) => (
+                    <th key={h} className="border-b border-l border-[var(--line)] px-3 py-3 font-semibold whitespace-nowrap dark:border-line">
                       <span className="flex items-center justify-between gap-2">{h}{chevron}</span>
                     </th>
                   ))}

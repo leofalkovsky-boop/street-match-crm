@@ -131,7 +131,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
       href={c ? `/contacts/${c.id}` : "#"}
       aria-label={dir === "prev" ? "Previous lead" : "Next lead"}
       aria-disabled={!c}
-      className={`grid h-10 w-10 shrink-0 place-items-center rounded text-lg ${c ? "bg-acc text-white hover:opacity-90" : "pointer-events-none bg-soft text-mut"}`}
+      className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-lg ${c ? "bg-navy text-gold hover:bg-navy2" : "pointer-events-none bg-soft text-mut"}`}
     >
       {dir === "prev" ? "←" : "→"}
     </Link>
@@ -141,9 +141,9 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
       <Link
         href={`/contacts/${c.id}`}
         aria-current={current ? "page" : undefined}
-        className={`min-w-0 flex-1 rounded border bg-card px-3 py-1.5 text-center ${current ? "border-acc ring-1 ring-acc" : "border-line hover:border-acc"}`}
+        className={`min-w-0 flex-1 rounded-lg border bg-card px-3 py-1.5 text-center ${current ? "border-gold bg-gold-soft ring-1 ring-gold" : "border-line hover:border-gold"}`}
       >
-        <span className="block truncate text-[14px] font-medium text-acc">{c.name || c.phone || c.email}</span>
+        <span className="block truncate text-[14px] font-semibold text-navy dark:text-ink">{c.name || c.phone || c.email}</span>
         <span className="block text-[12px] italic text-mut">{c.stage}</span>
       </Link>
     ) : (
@@ -177,12 +177,17 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
         {/* ---------- Left: who they are ---------- */}
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
           <section className="panel">
-            <div className="flex items-start justify-between gap-2">
-              <h1 className="min-w-0 break-words text-[20px] font-semibold">
-                {name}
-                <PriorityBadge p={contact.priority} />
-              </h1>
-              <StageSelect id={contact.id} stage={contact.stage} name={name} />
+            <div className="flex items-start gap-3">
+              <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-navy font-serif text-[18px] font-semibold text-gold">
+                {name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?"}
+              </span>
+              <div className="min-w-0 flex-1">
+                <h1 className="break-words font-serif text-[23px] font-semibold leading-tight text-navy dark:text-ink">
+                  {name}
+                  <PriorityBadge p={contact.priority} />
+                </h1>
+                <div className="mt-1.5"><StageSelect id={contact.id} stage={contact.stage} name={name} /></div>
+              </div>
             </div>
             <p className="mt-1 text-[13px] text-mut">
               Last contact {ago(contact.lastContactedAt)} · Last active {ago(lastActive)}
@@ -234,7 +239,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
           <Panel title="Tags" sum={(contact.tags ?? []).length ? undefined : "No tags"}>
             <div className="flex flex-wrap gap-1.5">
               {(contact.tags ?? []).map((t) => (
-                <Link key={t} href={`/contacts?tag=${encodeURIComponent(t)}`} className="rounded-full bg-[#1fb6d6] px-2.5 py-0.5 text-[12px] font-medium text-white">{t}</Link>
+                <Link key={t} href={`/contacts?tag=${encodeURIComponent(t)}`} className="rounded-full bg-navy px-2.5 py-0.5 text-[12px] font-medium text-[#f3e6c4] hover:bg-navy2">{t}</Link>
               ))}
             </div>
             <p className="mt-1 text-[12px] text-mut">Add or remove tags under Edit details.</p>
@@ -380,8 +385,8 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
             </nav>
             <ol className="grid gap-2 p-3">
               {ordered.slice(0, 120).map((it, i) => (
-                <li key={i} className="flex gap-3 rounded border border-line bg-card p-3">
-                  <span aria-hidden="true" className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${it.icon === "LF" ? "bg-acc text-white" : it.icon === "AI" ? "bg-[#7b61d1] text-white" : "bg-acc2 text-acc"}`}>
+                <li key={i} className="flex gap-3 rounded-lg border border-line bg-card p-3 transition-colors hover:border-[#dccfae]">
+                  <span aria-hidden="true" className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${it.icon === "LF" ? "bg-navy text-gold" : it.icon === "AI" ? "bg-[#5b4bb0] text-white" : "bg-gold-soft text-gold-ink"}`}>
                     {it.icon}
                   </span>
                   <div className="min-w-0 flex-1">

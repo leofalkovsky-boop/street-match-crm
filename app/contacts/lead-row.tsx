@@ -8,7 +8,7 @@ import { mapsUrl } from "@/lib/maps";
 
 /** Coloured letter circles for where a lead came from, like AgentLocator's tag badges. */
 const PLATFORM: Record<string, [string, string]> = {
-  AgentLocator: ["A", "#2f8ad8"],
+  AgentLocator: ["A", "var(--acc)"],
   BoldTrail: ["B", "#e2603a"],
   LinkedIn: ["in", "#0a66c2"],
   KITS: ["K", "#2e9d5b"],
@@ -27,8 +27,8 @@ const FRESH: Record<string, string> = {
   never: "text-[#9aa3ad]",
 };
 
-const td = "border-b border-[#e7e9ee] px-3 py-3 align-middle dark:border-line";
-const BLUE = "text-[#2f8ad8]";
+const td = "border-b border-[var(--line)] px-3 py-3 align-middle dark:border-line";
+const BLUE = "text-[var(--acc)]";
 
 function Icon({ d, className = "" }: { d: string; className?: string }) {
   return (
@@ -55,7 +55,7 @@ export const ICONS = {
 function TouchLine({ icon, label, t, now }: { icon: string; label: string; t: Touch; now: Date }) {
   return (
     <div className="flex items-center gap-1.5 whitespace-nowrap" title={`${t.count} ${label}`}>
-      <Icon d={icon} className="text-[#6b7480]" />
+      <Icon d={icon} className="text-[var(--mut)]" />
       <span className="tabular-nums text-ink">({t.count})</span>
       <span className={t.last ? FRESH[freshness(t.last, now)] : "text-ink"}>{t.last ? ago(t.last, now) : "N/A"}</span>
     </div>
@@ -88,25 +88,25 @@ export function LeadRow({ c, s, now }: { c: Contact; s?: LeadStats; now: Date })
   const site = c.sourcePage ?? (/\./.test(c.source) ? `https://${c.source.replace(/^https?:\/\//, "")}/` : undefined);
 
   return (
-    <tr className="bg-card even:bg-[#f7f8fa] hover:bg-[#eef4fb] dark:even:bg-[#0e1729] dark:hover:bg-[#13203a]">
+    <tr className="bg-card even:bg-[var(--soft)] hover:bg-[var(--acc2)] dark:even:bg-[#0e1729] dark:hover:bg-[#13203a]">
       <td className={`${td} w-10 text-center`}>
         <input type="checkbox" name="ids" value={c.id} form="bulk" className="h-4 w-4" aria-label={`Select ${c.name}`} />
       </td>
 
       <td className={`${td} min-w-[16rem]`}>
         <div className="flex items-center">
-          <Link className="text-[15px] text-ink hover:text-[#2f8ad8] hover:underline" href={`/contacts/${c.id}`}>{c.name || "(no name)"}</Link>
+          <Link className="text-[15px] text-ink hover:text-[var(--acc)] hover:underline" href={`/contacts/${c.id}`}>{c.name || "(no name)"}</Link>
           <PriorityBadge p={c.priority} />
           {c.sample ? <span className="pill ml-2">Sample</span> : null}
           {c.address ? (
-            <a href={mapsUrl({ address: c.address, postal: c.postal })} target="_blank" rel="noopener noreferrer" className="ml-2 text-[#6b7480] hover:text-[#2f8ad8]" title={`${c.address}: open in Google Maps`} aria-label={`Map of ${c.address}`}>
+            <a href={mapsUrl({ address: c.address, postal: c.postal })} target="_blank" rel="noopener noreferrer" className="ml-2 text-[var(--mut)] hover:text-[var(--acc)]" title={`${c.address}: open in Google Maps`} aria-label={`Map of ${c.address}`}>
               <Icon d={ICONS.pin} />
             </a>
           ) : null}
         </div>
         <div className="mt-1 space-y-0.5 text-[13px] text-ink">
-          {c.phone ? <a href={`tel:${phone}`} className="flex items-center gap-1.5 hover:text-[#2f8ad8]"><Icon d={ICONS.phone} className="text-[#6b7480]" />{c.phone}</a> : null}
-          {c.email ? <a href={`mailto:${c.email}`} className="flex max-w-[16rem] items-center gap-1.5 hover:text-[#2f8ad8]"><Icon d={ICONS.at} className="text-[#2e9d5b]" /><span className="truncate">{c.email}</span></a> : null}
+          {c.phone ? <a href={`tel:${phone}`} className="flex items-center gap-1.5 hover:text-[var(--acc)]"><Icon d={ICONS.phone} className="text-[var(--mut)]" />{c.phone}</a> : null}
+          {c.email ? <a href={`mailto:${c.email}`} className="flex max-w-[16rem] items-center gap-1.5 hover:text-[var(--acc)]"><Icon d={ICONS.at} className="text-[#2e9d5b]" /><span className="truncate">{c.email}</span></a> : null}
         </div>
         <div className="mt-1.5 flex flex-wrap items-center gap-1">
           {tags.map((t) => {
@@ -132,7 +132,7 @@ export function LeadRow({ c, s, now }: { c: Contact; s?: LeadStats; now: Date })
         <div className="font-semibold whitespace-nowrap text-ink">at {reg.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz })}</div>
         <div className="mt-1 flex max-w-[14rem] items-center justify-center gap-1 text-ink" title={c.sourcePage ?? c.source}>
           <span className="truncate">{site ?? c.source}</span>
-          <Link href={`/contacts?source=${encodeURIComponent(c.source)}`} aria-label={`More from ${c.source}`}><Icon d={ICONS.search} className="text-[#6b7480]" /></Link>
+          <Link href={`/contacts?source=${encodeURIComponent(c.source)}`} aria-label={`More from ${c.source}`}><Icon d={ICONS.search} className="text-[var(--mut)]" /></Link>
         </div>
         {c.city ? <div className="text-ink">{c.city}</div> : null}
       </td>
@@ -149,8 +149,8 @@ export function LeadRow({ c, s, now }: { c: Contact; s?: LeadStats; now: Date })
 
       <td className={`${td} text-center text-[13px]`}>
         <div className={`font-semibold ${s?.lastActive ? BLUE : "text-[#9aa3ad]"}`}>{since(s?.lastActive, now)}</div>
-        <div className={`mt-0.5 flex items-center justify-center gap-1 ${BLUE}`} title="Homes viewed (once your website feed is connected)"><Icon d={ICONS.home} className="text-[#6b7480]" />0</div>
-        <div className={`flex items-center justify-center gap-1 ${BLUE}`} title="Saved searches"><Icon d={ICONS.db} className="text-[#6b7480]" />0</div>
+        <div className={`mt-0.5 flex items-center justify-center gap-1 ${BLUE}`} title="Homes viewed (once your website feed is connected)"><Icon d={ICONS.home} className="text-[var(--mut)]" />0</div>
+        <div className={`flex items-center justify-center gap-1 ${BLUE}`} title="Saved searches"><Icon d={ICONS.db} className="text-[var(--mut)]" />0</div>
       </td>
 
       <td className={`${td} text-[13px]`}>
@@ -169,10 +169,6 @@ export function LeadRow({ c, s, now }: { c: Contact; s?: LeadStats; now: Date })
           </div>
           <div className="flex items-center gap-1.5 text-ink" title="Done"><Icon d={ICONS.check} className="text-[#2e9d5b]" />{s?.doneTasks ?? 0}</div>
         </Link>
-      </td>
-
-      <td className={`${td} text-[13px] whitespace-nowrap`}>
-        <div className="text-ink">Leo Falkovsky</div>
       </td>
     </tr>
   );
