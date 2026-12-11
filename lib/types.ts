@@ -85,6 +85,10 @@ export interface Contact {
   homeAlerts?: HomeAlert[];
   /** Id in the system the contact came from (e.g. AgentLocator), so a re-import doesn't duplicate. */
   externalId?: string;
+  /** Homes they looked at on Leo's search site, most recent first. */
+  propertyViews?: ViewedProperty[];
+  /** Last time they were active on Leo's websites. */
+  lastActiveAt?: string;
 }
 
 export const ALERT_EVENTS = ["new", "sold", "price"] as const;
@@ -306,10 +310,12 @@ export interface Deal {
 
 export const ACTIVITY_KINDS = ["Note", "Call", "Meeting", "Showing", "Email", "Text"] as const;
 export const CALL_OUTCOMES = ["Talked", "Left voicemail", "No answer", "Wrong number"] as const;
+/** Kinds that only come from an import (AgentLocator history), never typed in by hand. */
+export const IMPORTED_KINDS = ["Property view", "Property liked", "Website visit", "Stage change", "System"] as const;
 export interface Activity {
   id: string;
   contactId: string;
-  kind: (typeof ACTIVITY_KINDS)[number];
+  kind: (typeof ACTIVITY_KINDS)[number] | (typeof IMPORTED_KINDS)[number];
   note: string;
   /** Pinned notes stay at the top of the timeline. */
   pinned?: boolean;
@@ -318,6 +324,33 @@ export interface Activity {
   /** YYYY-MM-DD */
   date: string;
   createdAt: string;
+  /** Exact time it happened (imported history); `date` stays the day. */
+  at?: string;
+  /** Where it came from, e.g. "AgentLocator". */
+  source?: string;
+  /** Id in that system, so re-importing doesn't duplicate. */
+  externalId?: string;
+  /** Imported details: direction ("in"/"out"), status ("Delivered", "Opened", "Failed"…), subject, MLS number… */
+  meta?: { direction?: "in" | "out"; status?: string; subject?: string; mls?: string; url?: string; views?: number; bot?: boolean };
+}
+
+/** A home the lead looked at on Leo's search site (from AgentLocator). */
+export interface ViewedProperty {
+  address: string;
+  city?: string;
+  community?: string;
+  mls?: string;
+  price?: number;
+  views?: number;
+  photosViewed?: number;
+  lastViewed?: string;
+  beds?: number;
+  baths?: number;
+  type?: string;
+  saved?: boolean;
+  soldPrice?: number;
+  soldDate?: string;
+  image?: string;
 }
 
 export interface CampaignStep {

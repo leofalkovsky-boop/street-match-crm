@@ -49,7 +49,7 @@ function Panel({ title, sum, children, open = true, id }: { title: string; sum?:
   );
 }
 
-const TL_TABS = ["all", "pinned", "notes", "calls", "emails", "sms", "chat"] as const;
+const TL_TABS = ["all", "pinned", "notes", "calls", "emails", "sms", "chat", "web"] as const;
 type TlTab = (typeof TL_TABS)[number];
 
 export default async function ContactPage({ params, searchParams }: PageProps<"/contacts/[id]">) {
@@ -82,23 +82,31 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
   const next = idx >= 0 && idx < order.length - 1 ? order[idx + 1] : undefined;
 
   // Timeline: logged activity + every message with Ava or Leo.
-  type Item = { at: string; group: TlTab; icon: string; kind: string; text: string; href?: string; activityId?: string; pinned?: boolean; who?: string; failed?: boolean };
-  const actGroup = (k: string): TlTab => (k === "Call" ? "calls" : k === "Email" ? "emails" : k === "Text" ? "sms" : "notes");
+  type Item = { at: string; group: TlTab; icon: string; kind: string; text: string; href?: string; activityId?: string; pinned?: boolean; who?: string; failed?: boolean; plain?: boolean };
+  const actGroup = (k: string): TlTab => (k === "Call" ? "calls" : k === "Email" ? "emails" : k === "Text" ? "sms" : /Property|Website/.test(k) ? "web" : k === "Note" ? "notes" : "all");
+  const ICONS: Record<string, string> = { Call: "☎", Email: "✉", Text: "💬", "Property view": "⌂", "Property liked": "♥", "Website visit": "☆", "Stage change": "⇄", System: "ⓘ" };
+  const first = contact.name.split(" ")[0] || "Lead";
   const items: Item[] = [
-    ...activities.map((a) => ({
-      at: `${a.date}T${(a.createdAt ?? "").slice(11, 19) || "12:00:00"}`,
-      group: actGroup(a.kind),
-      icon: a.kind === "Call" ? "☎" : a.kind === "Email" ? "✉" : a.kind === "Text" ? "💬" : "✎",
-      kind: a.kind === "Call" && a.outcome ? `Call · ${a.outcome}` : a.kind,
-      text: a.note,
-      activityId: a.id,
-      pinned: a.pinned,
-    })),
+    ...activities.map((a) => {
+      const dir = a.meta?.direction;
+      const who = a.source && (a.kind === "Email" || a.kind === "Text" || a.kind === "Call") ? (dir === "in" ? `${first} › Leo Falkovsky` : `${a.meta?.bot ? "AI" : "Leo Falkovsky"} › ${first}`) : undefined;
+      return {
+        at: a.at ?? `${a.date}T${(a.createdAt ?? "").slice(11, 19) || "12:00:00"}`,
+        group: actGroup(a.kind),
+        icon: who && dir !== "in" ? "LF" : (ICONS[a.kind] ?? "✎"),
+        kind: a.kind === "Call" && a.outcome ? `Call · ${a.outcome}` : a.kind,
+        text: a.note,
+        activityId: a.id,
+        pinned: a.pinned,
+        who: who ? `${who}${a.meta?.status ? ` · ${a.meta.status}` : ""}` : a.source ? `From ${a.source}` : undefined,
+        failed: /fail|bounce/i.test(a.meta?.status ?? ""),
+        plain: !!a.source && !["Note", "Call"].includes(a.kind),
+      };
+    }),
     ...messages
       .filter((m) => m.author !== "system" && m.status !== "blocked")
       .map((m) => {
         const conv = convs.find((c) => c.id === m.conversationId)!;
-        const first = contact.name.split(" ")[0] || "Lead";
         const who = m.direction === "in" ? `${first} › You` : `${m.author === "leo" ? "Leo Falkovsky" : "Ava"} › ${first}`;
         const group: TlTab = conv.channel === "sms" ? "sms" : conv.channel === "email" ? "emails" : "chat";
         return { at: m.createdAt, group, icon: m.direction === "in" ? "↩" : m.author === "leo" ? "LF" : "AI", kind: channelName(conv.channel), text: m.body, href: `/inbox/${conv.id}`, who, failed: m.status === "failed" };
@@ -112,7 +120,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
   const q = Object.entries(contact.qualification ?? {}).filter(([, v]) => v);
   const tel = contact.phone?.replace(/[^\d+]/g, "");
   const smsConv = convs.find((c) => c.channel === "sms");
-  const lastActive = messages.filter((m) => m.direction === "in").map((m) => m.createdAt).sort().at(-1);
+  const lastActive = [contact.lastActiveAt, ...messages.filter((m) => m.direction === "in").map((m) => m.createdAt)].filter(Boolean).sort().at(-1);
   const b = contact.buyerInfo ?? {};
   const se = contact.sellerInfo ?? {};
   const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -167,7 +175,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
 
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1.05fr)]">
         {/* ---------- Left: who they are ---------- */}
-        <div className="grid gap-3">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
           <section className="panel">
             <div className="flex items-start justify-between gap-2">
               <h1 className="min-w-0 break-words text-[20px] font-semibold">
@@ -348,7 +356,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
         </div>
 
         {/* ---------- Middle: composer + timeline ---------- */}
-        <div className="grid min-w-0 gap-3">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
           <Composer contactId={contact.id} email={contact.email} phone={contact.phone} smsConversation={smsConv?.id} optedOut={!!contact.unsubscribedAt} today={todayToronto()} />
 
           <section className="panel !p-0">
@@ -362,6 +370,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
                   ["emails", `Emails ${count("emails")}`],
                   ["sms", `SMS ${count("sms")}`],
                   ["chat", `Chat ${count("chat")}`],
+                  ["web", `Website ${count("web")}`],
                 ] as [TlTab, string][]
               ).map(([k, label]) => (
                 <Link key={k} href={k === "all" ? `/contacts/${contact.id}` : `/contacts/${contact.id}?tl=${k}`} scroll={false} aria-current={tl === k ? "page" : undefined} className="ptab">
@@ -377,13 +386,20 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="whitespace-pre-wrap break-words text-[14px]">
-                      {it.activityId ? <b className="font-semibold">{it.kind}: </b> : null}
-                      {it.text}
+                      {it.activityId && !it.plain ? <b className="font-semibold">{it.kind}: </b> : null}
+                      {it.text.length > 600 ? (
+                        <details className="inline">
+                          <summary className="inline cursor-pointer list-none">{it.text.slice(0, 280)}… <span className="text-acc">Show more</span></summary>
+                          {it.text.slice(280)}
+                        </details>
+                      ) : (
+                        it.text
+                      )}
                     </p>
                     <p className="mt-1 text-[12px] text-mut">
                       {it.who ? <>{it.who} · </> : null}
-                      {it.at.length === 19 && !it.who ? fmtDay(it.at.slice(0, 10)) : when(it.at)}
-                      {it.who ? <> · {it.kind}</> : null}
+                      {it.at.length === 19 && !it.who ? fmtDay(it.at.slice(0, 10)) : fullWhen(it.at)}
+                      {it.who && !it.activityId ? <> · {it.kind}</> : null}
                       {it.failed ? <span className="text-bad"> · Failed to send</span> : null}
                       {it.href ? <> · <Link href={it.href} className="text-acc">open</Link></> : null}
                     </p>
@@ -391,7 +407,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
                   {it.activityId ? (
                     <form action={togglePin}>
                       <input type="hidden" name="id" value={it.activityId} />
-                      <button className={`text-[15px] ${it.pinned ? "text-acc" : "text-[#b3bcc8] hover:text-acc"}`} aria-label={it.pinned ? "Unpin" : "Pin"} title={it.pinned ? "Unpin" : "Pin"}>📌</button>
+                      <button className={`text-[15px] ${it.pinned ? "" : "opacity-30 grayscale hover:opacity-80"}`} aria-label={it.pinned ? "Unpin" : "Pin"} title={it.pinned ? "Unpin" : "Pin"}>📌</button>
                     </form>
                   ) : null}
                 </li>
@@ -402,7 +418,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
         </div>
 
         {/* ---------- Right: tasks, activity, searches, campaigns ---------- */}
-        <div className="grid gap-3 lg:col-span-2 lg:grid-cols-2 xl:col-span-1 xl:grid-cols-1">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 lg:col-span-2 lg:grid-cols-2 xl:col-span-1 xl:grid-cols-[minmax(0,1fr)]">
           <Panel title="Tasks" sum={open.length ? `${open.length} open` : "No open tasks"} open>
             {open.length ? (
               <ul>{open.map((t) => <TaskRow key={t.id} task={t} contact={contact} showContact={false} />)}</ul>
@@ -433,6 +449,8 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
               </p>
             ) : null}
           </Panel>
+
+          <ViewsPanel views={contact.propertyViews ?? []} />
 
           <AlertsSection contact={contact} />
 
@@ -498,6 +516,50 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
         </div>
       </div>
     </Shell>
+  );
+}
+
+/** "11/29/2026 12:18 PM" in Toronto time, like AgentLocator's timeline. */
+function fullWhen(iso: string) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString("en-US", { timeZone: "America/Toronto", month: "2-digit", day: "2-digit", year: "numeric", hour: "numeric", minute: "2-digit" }).replace(",", "");
+}
+
+function ViewsPanel({ views }: { views: import("@/lib/types").ViewedProperty[] }) {
+  if (!views.length) return null;
+  const total = views.reduce((n, v) => n + (v.views ?? 1), 0);
+  const cities = [...new Set(views.map((v) => v.city).filter(Boolean))].slice(0, 3).join(", ");
+  const prices = views.map((v) => v.price).filter((p): p is number => !!p);
+  const range = prices.length ? `${money(Math.min(...prices))} to ${money(Math.max(...prices))}` : "";
+  const row = (v: import("@/lib/types").ViewedProperty, i: number) => (
+    <li key={i} className="flex gap-2 border-t border-line py-2 first:border-t-0">
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium text-acc">{v.address}</p>
+        <p className="text-[12px] text-mut">
+          {[v.type, v.beds ? `${v.beds} bd` : "", v.baths ? `${v.baths} ba` : "", v.price ? money(v.price) : "", v.mls ? `MLS ${v.mls}` : ""].filter(Boolean).join(" · ")}
+        </p>
+        <p className="text-[12px] text-mut">
+          Viewed {v.views ?? 1}×{v.photosViewed ? ` · ${v.photosViewed} photos` : ""}{v.lastViewed ? ` · last ${fmtDay(v.lastViewed.slice(0, 10))}` : ""}
+          {v.saved ? " · ♥ saved" : ""}
+          {v.soldPrice ? ` · sold ${money(v.soldPrice)}` : ""}
+        </p>
+      </div>
+    </li>
+  );
+  return (
+    <Panel title="Properties viewed" sum={`⌂ ${views.length} · ${total} views`}>
+      <p className="mb-1 text-[13px]">
+        Looked at <b>{views.length}</b> {views.length === 1 ? "property" : "properties"}{range ? <>, <b>{range}</b></> : null}{cities ? <> in <b>{cities}</b></> : null}.
+      </p>
+      <ul>{views.slice(0, 6).map(row)}</ul>
+      {views.length > 6 ? (
+        <details>
+          <summary className="cursor-pointer text-[13px] text-acc">See all {views.length}</summary>
+          <ul>{views.slice(6).map((v, i) => row(v, i + 6))}</ul>
+        </details>
+      ) : null}
+    </Panel>
   );
 }
 

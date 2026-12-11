@@ -125,7 +125,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
           <Link href="/contacts/new" className={toolbarBtn}><span className="grid h-5 w-5 place-items-center rounded-full border-2 border-[#e4407b] text-[#e4407b]"><svg viewBox="0 0 24 24" aria-hidden="true" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="3"><path d={ICONS.plus} /></svg></span>Add new lead</Link>
           <details className="group">
             <summary className={toolbarBtn}>Import {chevron}</summary>
-            <div className="mt-3"><ContactImport /></div>
+            <div className="mt-3"><ContactImport /><Link href="/contacts/import-history" className="mt-2 inline-block text-[14px] normal-case text-acc underline">Import AgentLocator history (notes, texts, emails, homes viewed)</Link></div>
           </details>
           <Link href="/contacts/duplicates" className={toolbarBtn}>Find duplicates</Link>
           <form>
