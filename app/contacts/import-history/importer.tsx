@@ -39,10 +39,32 @@ export function HistoryImport() {
   }
 
   async function importData(data: { lookup?: Lookup; leads?: RawLead[] }) {
+    try {
+      await importAll(data);
+    } catch (err) {
+      setStatus("error");
+      setMsg(`Something went wrong: ${err instanceof Error ? err.message : String(err)}. Run it again; finished leads are skipped.`);
+    }
+  }
+
+  async function importAll(data: { lookup?: Lookup; leads?: RawLead[] }) {
     setStatus("running");
     setTotals(null);
     const lookup = data.lookup ?? {};
-    const leads = (data.leads ?? []).map((l) => toHistory(l, lookup)).filter((l): l is HistoryLead => !!l);
+    // One unusual lead never stops the rest.
+    let failed = 0;
+    const leads = (data.leads ?? [])
+      .map((l) => {
+        try {
+          return toHistory(l, lookup);
+        } catch (err) {
+          failed++;
+          console.error("[import] couldn't read lead", l?.guid, err);
+          return null;
+        }
+      })
+      .filter((l): l is HistoryLead => !!l);
+    if (failed) setMsg(`${failed} leads couldn't be read and were skipped.`);
     if (!leads.length) {
       setStatus("error");
       setMsg("No leads found in that file.");
@@ -50,7 +72,6 @@ export function HistoryImport() {
     }
     const sum: Totals = { matched: 0, created: 0, added: 0, skipped: 0, views: 0 };
     setProgress({ done: 0, total: leads.length });
-    setMsg("");
     // Batches of up to 25 leads or ~2 MB, whichever comes first.
     let i = 0;
     while (i < leads.length) {

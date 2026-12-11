@@ -56,3 +56,14 @@ describe("AgentLocator history import", () => {
     expect(torontoDay("2026-09-16T03:00:00Z")).toBe("2026-09-15");
   });
 });
+
+describe("AgentLocator history import: real-world shapes", () => {
+  it("reads saved searches given as { items } and survives odd fields", () => {
+    const h = toHistory(
+      { guid: "1", profile: { leadInfo: { leadId: "1", fullName: "A B" }, leadSavedSearches: { items: [{ name: "Barrie, House", campaignStatus: "InProgress", numberOfSentEmails: 33 }] }, leadCustomFields: null, leadTags: null }, timeline: undefined },
+      {},
+    )!;
+    expect(h.contact.extraFields["Saved searches"]).toBe("Barrie, House (active, 33 emails sent)");
+    expect(h.activities).toEqual([]);
+  });
+});

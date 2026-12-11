@@ -90,7 +90,8 @@ export function toHistory(raw: RawLead, lookup: Lookup): HistoryLead | null {
   if (!p) return null;
   const info = (p.leadInfo ?? {}) as Obj;
   const data = (p.leadData ?? {}) as Obj;
-  const addr = ((p.leadAddresses as Obj[] | undefined) ?? [])[0] ?? {};
+  const arr = (v: unknown): Obj[] => (Array.isArray(v) ? (v as Obj[]) : []);
+  const addr = arr(p.leadAddresses)[0] ?? {};
   const fullName = str(info.fullName, 160) ?? ([str(info.firstName), str(info.lastName)].filter(Boolean).join(" ") || undefined);
   const email = str(info.email, 200)?.toLowerCase();
   const phone = str(info.phoneNumber, 40);
@@ -111,12 +112,23 @@ export function toHistory(raw: RawLead, lookup: Lookup): HistoryLead | null {
       if (s) extraFields[`${label}: ${k.replace(/([a-z])([A-Z])/g, "$1 $2")}`] = s;
     }
   }
-  for (const f of (p.leadCustomFields as Obj[] | undefined) ?? []) {
+  for (const f of arr(p.leadCustomFields)) {
     const k = str(f.name ?? f.Name ?? f.label ?? f.Label, 60);
     const v = str(f.value ?? f.Value, 300);
     if (k && v) extraFields[k] = v;
   }
-  const searches = ((p.leadSavedSearches as Obj[] | undefined) ?? []).map((s) => str(s.name ?? s.Name ?? s.title ?? s.Title ?? s.description, 200)).filter(Boolean);
+  // Saved searches come as { items: [...] } (or a plain list in older data).
+  const ss = p.leadSavedSearches as { items?: Obj[] } | Obj[] | undefined;
+  const ssItems = Array.isArray(ss) ? ss : Array.isArray(ss?.items) ? ss.items : [];
+  const searches = ssItems
+    .map((x) => {
+      const name = str(x.name ?? x.Name ?? x.title, 120);
+      if (!name) return undefined;
+      const sent = num(x.numberOfSentEmails);
+      const status = str(x.campaignStatus, 30);
+      return `${name}${status ? ` (${status === "InProgress" ? "active" : status.toLowerCase()}` : ""}${sent ? `${status ? ", " : " ("}${sent} emails sent` : ""}${status || sent ? ")" : ""}`;
+    })
+    .filter(Boolean);
   if (searches.length) extraFields["Saved searches"] = searches.join(" · ").slice(0, 300);
 
   const contact: HistoryContact = {
@@ -127,7 +139,7 @@ export function toHistory(raw: RawLead, lookup: Lookup): HistoryLead | null {
     address: [str(addr.StreetAddress, 200), str(addr.Unit, 20) ? `Unit ${str(addr.Unit, 20)}` : undefined].filter(Boolean).join(", ") || undefined,
     city: str(addr.City, 80),
     postal: str(addr.PostalCode, 10),
-    tags: ((p.leadTags as Obj[] | undefined) ?? []).map((t) => str(t.name, 40)).filter((t): t is string => !!t),
+    tags: arr(p.leadTags).map((t) => str(t.name, 40)).filter((t): t is string => !!t),
     leadType: nameOf(lookup, "LeadTypes", data.LeadType),
     pipeline: (lookup.Pipelines ?? []).find((x) => x.Id === num(info.pipelineStatus))?.Name,
     source: nameOf(lookup, "CompanySources", data.Source),
@@ -139,7 +151,7 @@ export function toHistory(raw: RawLead, lookup: Lookup): HistoryLead | null {
   };
 
   // Homes they looked at, keyed by MLS number so timeline entries can show the address.
-  const props = (raw.propertyActivity?.Properties ?? []) as Obj[];
+  const props = arr(raw.propertyActivity?.Properties);
   const propertyViews: ViewedProperty[] = props
     .map((x) => ({
       address: [str(x.Address, 200), str(x.City, 80)].filter(Boolean).join(", "),
@@ -163,7 +175,7 @@ export function toHistory(raw: RawLead, lookup: Lookup): HistoryLead | null {
   const byMls = new Map(propertyViews.filter((v) => v.mls).map((v) => [v.mls!, v]));
 
   const activities: HistoryActivity[] = [];
-  for (const it of raw.timeline ?? []) {
+  for (const it of Array.isArray(raw.timeline) ? raw.timeline : []) {
     const d = (it.data ?? {}) as Obj;
     const at = isoFrom(d.createdAt) ?? isoFrom(d.sentAt) ?? isoFrom(d.sentOnDateTime) ?? isoFrom(it.date);
     if (!at) continue;
