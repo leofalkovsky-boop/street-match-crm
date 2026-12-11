@@ -15,6 +15,16 @@ async function sessionToken(password: string) {
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  // new.leofalkovsky.com: Leo's public holding site (named in the TRREB/PropTx agreements). Always public.
+  const host = (req.headers.get("host") ?? "").toLowerCase();
+  if (host.startsWith("new.leofalkovsky.com")) {
+    if (pathname === "/site" || pathname.startsWith("/_next/") || pathname === "/favicon.ico") return NextResponse.next();
+    const url = req.nextUrl.clone();
+    url.pathname = "/site";
+    url.search = "";
+    return NextResponse.rewrite(url);
+  }
+
   if (PUBLIC.some((re) => re.test(pathname))) return NextResponse.next();
 
   const password = process.env.CRM_PASSWORD;
