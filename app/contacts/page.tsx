@@ -98,8 +98,8 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
   const chevron = <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M6 9l6 6 6-6" /></svg>;
 
   return (
-    <Shell wide active="/contacts" title="Leads" sub={`${contacts.length.toLocaleString()} contacts`}>
-      <div className="overflow-hidden rounded-xl border border-[#e2e5ea] bg-card shadow-sm dark:border-line">
+    <Shell wide active="/contacts">
+      <div className="overflow-hidden rounded border border-[#e2e5ea] bg-card shadow-sm dark:border-line">
         {/* Toolbar, as in AgentLocator */}
         <div className="flex flex-wrap items-start gap-x-8 gap-y-2 border-b border-[#e7e9ee] px-4 py-3 dark:border-line">
           <details className="group">
@@ -210,8 +210,8 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
             </table>
           </div>
         ) : (
-          <div className="m-4 rounded-xl border border-dashed border-line p-8 text-center">
-            <h2 className="text-2xl">{contacts.length ? "No leads match" : "No contacts yet"}</h2>
+          <div className="m-4 rounded border border-dashed border-line p-8 text-center">
+            <h2 className="text-lg">{contacts.length ? "No leads match" : "No contacts yet"}</h2>
             <p className="mt-2 text-mut">{contacts.length ? "Try clearing a filter." : "Import your contacts above, or load the sample data to try things out."}</p>
           </div>
         )}

@@ -33,8 +33,8 @@ export default async function PipelinePage({ searchParams }: PageProps<"/pipelin
           [short(active.reduce((a, d) => a + gci(d), 0)), "expected commission (GCI)"],
           [short(closedThisYear.reduce((a, d) => a + gci(d), 0)), `closed GCI in ${year}`],
         ].map(([n, l]) => (
-          <div key={l} className="rounded-2xl bg-soft p-4">
-            <div className="font-serif text-4xl leading-none">{n}</div>
+          <div key={l} className="rounded-md bg-soft p-4">
+            <div className="text-3xl font-semibold leading-none">{n}</div>
             <div className="mt-1 text-sm text-mut">{l}</div>
           </div>
         ))}
@@ -54,7 +54,7 @@ export default async function PipelinePage({ searchParams }: PageProps<"/pipelin
         {DEAL_STAGES.map((stage) => {
           const list = all.filter((d) => d.stage === stage).sort((a, b) => (a.closeDate ?? "9").localeCompare(b.closeDate ?? "9"));
           return (
-            <section key={stage} className="min-h-48 snap-start rounded-2xl bg-soft p-3" aria-label={stage}>
+            <section key={stage} className="min-h-48 snap-start rounded-md bg-soft p-3" aria-label={stage}>
               <h2 className="mb-2 flex justify-between font-sans text-sm font-semibold">
                 <span>
                   {stage}
@@ -67,7 +67,7 @@ export default async function PipelinePage({ searchParams }: PageProps<"/pipelin
                 const docs = DEAL_DOCS[d.side];
                 const signed = docs.filter((n) => d.docs?.[n] === "Signed" || d.docs?.[n] === "Not needed").length;
                 return (
-                  <article key={d.id} className="mb-2.5 grid gap-1.5 rounded-xl border border-line bg-bg p-3">
+                  <article key={d.id} className="mb-2.5 grid gap-1.5 rounded border border-line bg-bg p-3">
                     <Link href={`/pipeline/${d.id}`} className="font-semibold text-acc">{c?.name ?? "No client"}</Link>
                     <div className="text-sm">{d.side} · {d.address || "address TBD"}</div>
                     <div className="text-sm text-mut">

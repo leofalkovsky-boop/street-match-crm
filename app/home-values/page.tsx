@@ -26,8 +26,8 @@ export default async function HomeValuesPage() {
           [`${withValue.length} / ${owners.length}`, "homes with a value on file"],
           [short(withValue.reduce((a, c) => a + equity(c), 0)), "estimated client equity"],
         ].map(([n, l]) => (
-          <div key={l} className="rounded-2xl bg-soft p-4">
-            <div className="font-serif text-4xl leading-none">{n}</div>
+          <div key={l} className="rounded-md bg-soft p-4">
+            <div className="text-3xl font-semibold leading-none">{n}</div>
             <div className="mt-1 text-sm text-mut">{l}</div>
           </div>
         ))}
@@ -78,8 +78,8 @@ export default async function HomeValuesPage() {
           </table>
         </div>
       ) : (
-        <div className="rounded-2xl border border-dashed border-line p-8 text-center">
-          <h2 className="text-2xl">No homeowners yet</h2>
+        <div className="rounded-md border border-dashed border-line p-8 text-center">
+          <h2 className="text-lg">No homeowners yet</h2>
           <p className="mt-2 text-mut">Past clients and sphere contacts with a home address appear here.</p>
         </div>
       )}

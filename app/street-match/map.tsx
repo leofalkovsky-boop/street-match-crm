@@ -11,7 +11,7 @@ export function MatchMap({
   contacts: (Pt & { id: string; name: string; near: boolean })[];
 }) {
   if (listing.lat == null || listing.lng == null) {
-    return <p className="rounded-2xl bg-soft p-6 text-mut">This listing has no map location yet.</p>;
+    return <p className="rounded-md bg-soft p-6 text-mut">This listing has no map location yet.</p>;
   }
   const W = 640;
   const H = 420;
@@ -26,7 +26,7 @@ export function MatchMap({
 
   return (
     <figure className="m-0">
-      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full rounded-2xl bg-soft" role="img" aria-label={`Map of contacts within ${radius} miles of ${listing.address}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full rounded-md bg-soft" role="img" aria-label={`Map of contacts within ${radius} miles of ${listing.address}`}>
         {Array.from({ length: 7 }, (_, i) => (
           <g key={i} stroke="var(--line)">
             <line x1={0} x2={W} y1={(H * (i + 1)) / 8} y2={(H * (i + 1)) / 8} />

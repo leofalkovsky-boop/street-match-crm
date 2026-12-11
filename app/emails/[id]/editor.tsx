@@ -147,7 +147,7 @@ export function EmailEditor({
         <Field label="Preview text (shows after the subject in the inbox)"><input className="field" value={preheader} onChange={(e) => { setPreheader(e.target.value); touch(); }} /></Field>
         <p className="-mt-2 text-sm text-mut">Use {"{first}"} for the reader&apos;s first name, {"{address}"} for their address. Wrap words in **double stars** for bold.</p>
 
-        <details className="rounded-xl border border-line p-3">
+        <details className="rounded border border-line p-3">
           <summary className="cursor-pointer font-semibold">Write it for me</summary>
           <div className="mt-3 grid gap-2">
             <Field label="What's the email about?">
@@ -160,7 +160,7 @@ export function EmailEditor({
 
         <div className="grid gap-3">
           {blocks.map((b, i) => (
-            <fieldset key={b.id} className="grid gap-3 rounded-xl border border-line p-3">
+            <fieldset key={b.id} className="grid gap-3 rounded border border-line p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <legend className="font-semibold">{NAMES[b.type]}</legend>
                 <div className="flex gap-1">
@@ -219,8 +219,8 @@ export function EmailEditor({
           ))}
         </div>
 
-        <section className="mt-4 grid gap-3 rounded-2xl border border-line p-4">
-          <h2 className="text-2xl">Send</h2>
+        <section className="mt-4 grid gap-3 rounded-md border border-line p-4">
+          <h2 className="text-lg">Send</h2>
           {placeholders ? <p className="text-bad">There {placeholders === 1 ? "is" : "are"} still {placeholders} [placeholder]{placeholders === 1 ? "" : "s"} to fill in.</p> : null}
           {!settings.mailingAddress ? <p className="text-bad">Add your mailing address in email settings before sending (CASL).</p> : null}
           {!live ? <p className="text-sm text-mut">Test mode: email sending isn&apos;t connected yet. Sends are logged on each contact&apos;s timeline but nobody receives anything.</p> : null}
@@ -234,7 +234,7 @@ export function EmailEditor({
             <button type="button" className="btn !min-h-9 text-sm" onClick={() => setPicked(new Set(okRecipients.map((r) => r.id)))}>Select all {okRecipients.length}</button>
             <button type="button" className="btn !min-h-9 text-sm" onClick={() => setPicked(new Set())}>Clear</button>
           </div>
-          <div className="grid max-h-72 gap-0.5 overflow-auto rounded-xl border border-line p-2">
+          <div className="grid max-h-72 gap-0.5 overflow-auto rounded border border-line p-2">
             {recipients.filter((r) => !stage || r.stage === stage).map((r) => (
               <label key={r.id} className={`flex min-h-10 items-center gap-3 px-1 text-[15px] ${r.ok ? "" : "text-mut"}`}>
                 <input
@@ -263,7 +263,7 @@ export function EmailEditor({
 
       <section className="xl:sticky xl:top-4 xl:self-start">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="text-2xl">Preview</h2>
+          <h2 className="text-lg">Preview</h2>
           <div className="flex gap-1" role="group" aria-label="Preview width">
             {(["desktop", "phone"] as const).map((w) => (
               <button key={w} type="button" aria-pressed={width === w} className={`btn !min-h-9 text-sm ${width === w ? "!border-ink !bg-ink !text-bg" : ""}`} onClick={() => setWidth(w)}>
@@ -272,7 +272,7 @@ export function EmailEditor({
             ))}
           </div>
         </div>
-        <div className="rounded-2xl bg-soft p-3">
+        <div className="rounded-md bg-soft p-3">
           <div className="mb-2 rounded-lg bg-bg px-3 py-2 text-sm">
             <b>{subject || "(no subject)"}</b> <span className="text-mut">· {preheader}</span>
           </div>

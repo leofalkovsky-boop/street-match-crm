@@ -51,8 +51,8 @@ export default async function StreetMatchPage({ searchParams }: PageProps<"/stre
       </details>
       <h2 className="mb-3 text-2xl">Who lives near a new listing</h2>
       {!selected ? (
-        <div className="rounded-2xl border border-dashed border-line p-8 text-center">
-          <h2 className="text-2xl">No listings yet</h2>
+        <div className="rounded-md border border-dashed border-line p-8 text-center">
+          <h2 className="text-lg">No listings yet</h2>
           <p className="mt-2 text-mut">Listings arrive from your MLS® feed once it&apos;s approved. Until then, load the sample data on the Contacts tab.</p>
         </div>
       ) : (
@@ -64,7 +64,7 @@ export default async function StreetMatchPage({ searchParams }: PageProps<"/stre
                   key={l.id}
                   href={`/street-match?listing=${l.id}&r=${radius}`}
                   aria-current={l.id === selected.id ? "true" : undefined}
-                  className={`block max-w-60 shrink-0 rounded-xl border px-3.5 py-2.5 ${l.id === selected.id ? "border-acc ring-1 ring-acc" : "border-line"}`}
+                  className={`block max-w-60 shrink-0 rounded border px-3.5 py-2.5 ${l.id === selected.id ? "border-acc ring-1 ring-acc" : "border-line"}`}
                 >
                   <b className="block truncate">{l.address}</b>
                   <span className="text-sm text-mut">{money(l.price)} · {matchContacts(l, contacts, radius).length} nearby</span>
@@ -86,7 +86,7 @@ export default async function StreetMatchPage({ searchParams }: PageProps<"/stre
             />
           </section>
           <section aria-live="polite">
-            <div className="font-serif text-5xl leading-none">{hits.length}</div>
+            <div className="text-4xl font-semibold leading-none">{hits.length}</div>
             <h2 className="mt-2 text-2xl">contact{hits.length === 1 ? "" : "s"} within {radius} mi of {selected.address}</h2>
             <p className="mt-1 text-mut">{[money(selected.price), selected.beds && `${selected.beds} bed`, selected.baths && `${selected.baths} bath`].filter(Boolean).join(" · ")}</p>
             <ul className="mt-4 divide-y divide-line border-t border-line">

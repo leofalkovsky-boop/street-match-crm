@@ -58,7 +58,7 @@ export function DealForm({ deal, contacts, contactId }: { deal?: Deal; contacts:
           </select>
         </label>
 
-        <fieldset className="grid gap-2 rounded-xl border border-line p-4">
+        <fieldset className="grid gap-2 rounded border border-line p-4">
           <legend className="px-1 font-semibold">Documents ({side} side)</legend>
           {DEAL_DOCS[side].map((name) => (
             <label key={name} className="grid items-center gap-2 text-[15px] sm:grid-cols-[minmax(0,1fr)_200px]">

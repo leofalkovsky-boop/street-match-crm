@@ -42,7 +42,7 @@ export default async function CampaignPage({ params, searchParams }: PageProps<"
 
         <aside className="grid content-start gap-8">
           <section>
-            <h2 className="text-2xl">Enroll contacts</h2>
+            <h2 className="text-lg">Enroll contacts</h2>
             <form action={`/campaigns/${id}`} className="mt-3 flex gap-2" role="search">
               <label htmlFor="q" className="sr-only">Find contacts</label>
               <input id="q" name="q" type="search" defaultValue={q} placeholder="Find contacts" className="field" />
@@ -51,7 +51,7 @@ export default async function CampaignPage({ params, searchParams }: PageProps<"
             <form action={enrollContacts} className="mt-3 grid gap-2">
               <input type="hidden" name="campaignId" value={id} />
               <input type="hidden" name="back" value={`/campaigns/${id}`} />
-              <div className="grid max-h-80 gap-1 overflow-auto rounded-xl border border-line p-2">
+              <div className="grid max-h-80 gap-1 overflow-auto rounded border border-line p-2">
                 {pickable.map((c) => (
                   <label key={c.id} className="flex min-h-10 items-center gap-3 px-1 text-[15px]">
                     <input type="checkbox" name="contactId" value={c.id} className="size-5" />
@@ -67,7 +67,7 @@ export default async function CampaignPage({ params, searchParams }: PageProps<"
             </form>
           </section>
           <section>
-            <h2 className="text-2xl">Enrolled</h2>
+            <h2 className="text-lg">Enrolled</h2>
             <ul className="mt-2 divide-y divide-line border-y border-line">
               {enrolled.map((c) => {
                 const left = tasks.filter((t) => t.contactId === c.id && t.campaignId === id && !t.done).length;

@@ -10,7 +10,7 @@ export function CampaignForm({ campaign }: { campaign?: Campaign }) {
         Campaign name
         <input name="name" required className="field" defaultValue={campaign?.name ?? ""} />
       </label>
-      <fieldset className="grid gap-2 rounded-xl border border-line p-3">
+      <fieldset className="grid gap-2 rounded border border-line p-3">
         <legend className="px-1 text-sm font-semibold">Start automatically for new leads who are…</legend>
         <div className="flex flex-wrap gap-4">
           {LEAD_KINDS.map((k) => (

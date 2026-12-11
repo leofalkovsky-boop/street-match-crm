@@ -11,14 +11,14 @@ export function PropertyMap({ place, title, height = 260 }: { place: Place; titl
       type="button"
       onClick={() => setView(v)}
       aria-pressed={view === v}
-      className={`px-3 py-1 text-[13px] font-semibold ${view === v ? "bg-navy text-white" : "bg-card text-ink hover:bg-soft"}`}
+      className={`px-3 py-1 text-[13px] font-semibold ${view === v ? "bg-acc text-white" : "bg-card text-ink hover:bg-soft"}`}
     >
       {label}
     </button>
   );
-  const link = "rounded-full border border-line px-3 py-1 text-[13px] font-semibold text-acc hover:border-gold hover:bg-acc2";
+  const link = "rounded-full border border-line px-3 py-1 text-[13px] font-semibold text-acc hover:border-acc hover:bg-acc2";
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-card">
+    <div className="overflow-hidden rounded border border-line bg-card">
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
         <span className="truncate text-[14px] font-semibold">{title ?? place.address}</span>
         <span className="flex overflow-hidden rounded-md border border-line">{tab("satellite", "Satellite")}{tab("map", "Map")}</span>

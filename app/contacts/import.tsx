@@ -70,8 +70,8 @@ export function ContactImport() {
   }
 
   return (
-    <section className="mb-8 rounded-2xl border border-line p-5">
-      <h2 className="text-2xl">Import contacts</h2>
+    <section className="mb-8 rounded-md border border-line p-5">
+      <h2 className="text-lg">Import contacts</h2>
       <p className="mt-1 text-[15px] text-mut">
         A <b>.vcf</b> export from your iPhone or Mac Contacts, a <b>.csv</b> or <b>.xlsx</b> from Gmail, Outlook or another CRM, or the <b>.zip</b> AgentLocator
         exports (no need to unzip it). The file is read on this computer. Lead source, type, tags and notes history come across too. Imported contacts never

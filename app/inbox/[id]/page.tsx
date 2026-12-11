@@ -44,7 +44,7 @@ export default async function ConversationPage({ params }: PageProps<"/inbox/[id
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <section aria-label="Conversation">
           {conv.aiStatus === "handed_off" ? (
-            <p className="mb-4 rounded-xl bg-[light-dark(#fde8dc,#3a1d0e)] p-4 text-bad">
+            <p className="mb-4 rounded bg-[light-dark(#fde8dc,#3a1d0e)] p-4 text-bad">
               <b>{settings.assistantName} handed this to you:</b> {conv.handoffReason}. The assistant is paused here until you hand it back.
             </p>
           ) : null}
@@ -57,7 +57,7 @@ export default async function ConversationPage({ params }: PageProps<"/inbox/[id
               ) : (
                 <li key={m.id} className={`max-w-[85%] ${m.direction === "in" ? "justify-self-start" : "justify-self-end text-right"}`}>
                   <div
-                    className={`whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-left ${
+                    className={`whitespace-pre-wrap rounded-md px-4 py-2.5 text-left ${
                       m.direction === "in" ? "bg-soft" : m.author === "leo" ? "bg-ink text-bg" : "bg-acc2"
                     }`}
                   >
@@ -76,7 +76,7 @@ export default async function ConversationPage({ params }: PageProps<"/inbox/[id
 
         <aside className="grid content-start gap-6">
           <section>
-            <h2 className="text-2xl">Contact</h2>
+            <h2 className="text-lg">Contact</h2>
             <dl className="mt-2 grid gap-1 text-[15px]">
               {contact.phone ? <div><dt className="inline text-mut">Phone: </dt><dd className="inline"><a className="text-acc" href={`tel:${contact.phone}`}>{contact.phone}</a></dd></div> : null}
               {contact.email ? <div><dt className="inline text-mut">Email: </dt><dd className="inline break-all"><a className="text-acc" href={`mailto:${contact.email}`}>{contact.email}</a></dd></div> : null}
@@ -86,7 +86,7 @@ export default async function ConversationPage({ params }: PageProps<"/inbox/[id
             {contact.notes ? <p className="mt-2 whitespace-pre-wrap text-[15px] text-mut">{contact.notes}</p> : null}
           </section>
           <section>
-            <h2 className="text-2xl">What {settings.assistantName} learned</h2>
+            <h2 className="text-lg">What {settings.assistantName} learned</h2>
             {q.length ? (
               <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-[15px]">
                 {q.map(([k, v]) => (

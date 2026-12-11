@@ -32,7 +32,7 @@ export default async function CampaignsPage() {
 
   return (
     <Shell active="/campaigns" title="Drip campaigns" sub="Emails, texts and calls spaced out over days and weeks, for buyers, sellers, renters and landlords.">
-      <div className="mb-5 grid gap-3 rounded-xl border border-line bg-card p-4 text-[15px] sm:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="mb-5 grid gap-3 rounded border border-line bg-card p-4 text-[15px] sm:grid-cols-[minmax(0,1fr)_auto]">
         <div>
           <p>
             <b>How it works:</b> starting a drip puts each step on the lead&apos;s timeline. Steps marked <span className="pill !py-0">Auto</span> send themselves on weekdays from 10 am, only to people who agreed
@@ -53,7 +53,7 @@ export default async function CampaignsPage() {
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-line bg-card">
+      <div className="overflow-x-auto rounded border border-line bg-card">
         <table className="w-full min-w-[760px] border-collapse text-[14px]">
           <thead>
             <tr className="bg-[#f3f4f7] text-left text-[12px] text-[#3c4450] uppercase dark:bg-soft dark:text-ink">
@@ -116,7 +116,7 @@ export default async function CampaignsPage() {
       </div>
 
       {missing.length ? (
-        <section className="mt-6 rounded-xl border border-dashed border-line p-4">
+        <section className="mt-6 rounded border border-dashed border-line p-4">
           <h2 className="text-xl">Ready-made drips</h2>
           <p className="text-sm text-mut">Add one, then edit the wording so it sounds like you. Nothing sends until you turn sending on.</p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">

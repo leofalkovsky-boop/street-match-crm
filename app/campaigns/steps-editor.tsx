@@ -13,7 +13,7 @@ export function StepsEditor({ initial }: { initial: CampaignStep[] }) {
   return (
     <div className="grid gap-3">
       {steps.map((s, i) => (
-        <fieldset key={s.key} className="grid gap-3 rounded-xl border border-line p-3">
+        <fieldset key={s.key} className="grid gap-3 rounded border border-line p-3">
           <legend className="px-1 text-sm font-semibold">Step {i + 1}</legend>
           <div className="grid gap-3 sm:grid-cols-[7rem_9rem_minmax(0,1fr)]">
             <label className="grid gap-1 text-sm font-medium">

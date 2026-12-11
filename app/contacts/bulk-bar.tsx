@@ -57,7 +57,7 @@ export function BulkBar({ total, query, campaigns, emails, tags }: Props) {
       : `?${new URLSearchParams([...document.querySelectorAll<HTMLInputElement>('input[name="ids"][form="bulk"]:checked')].map((b) => ["ids", b.value])).toString()}`;
 
   return (
-    <form id="bulk" action={run} className="mb-3 rounded-2xl border border-line bg-soft p-3">
+    <form id="bulk" action={run} className="mb-3 rounded-md border border-line bg-soft p-3">
       <input type="hidden" name="scope" value={scope} />
       <input type="hidden" name="query" value={query} />
       <div className="flex flex-wrap items-center gap-2">

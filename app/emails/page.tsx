@@ -12,12 +12,12 @@ export default async function EmailsPage() {
   return (
     <Shell active="/emails" title="Emails" sub="Designed emails for your clients: market updates, listings, renewals and more.">
       {!s.mailingAddress ? (
-        <p className="mb-5 rounded-xl bg-[light-dark(#fde8dc,#3a1d0e)] p-4 text-bad">
+        <p className="mb-5 rounded bg-[light-dark(#fde8dc,#3a1d0e)] p-4 text-bad">
           Add your mailing address in <Link href="/emails/settings" className="underline">email settings</Link>. Canada&apos;s anti-spam law (CASL) requires it in every email you send.
         </p>
       ) : null}
       <section>
-        <h2 className="text-2xl">Start a new email</h2>
+        <h2 className="text-lg">Start a new email</h2>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {TEMPLATES.map((t) => (
             <form key={t.key} action={createEmailFromTemplate}>
@@ -29,7 +29,7 @@ export default async function EmailsPage() {
       </section>
       <section className="mt-8">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-2xl">Your emails</h2>
+          <h2 className="text-lg">Your emails</h2>
           <Link href="/emails/settings" className="btn">Brand and footer settings</Link>
         </div>
         {designs.length ? (

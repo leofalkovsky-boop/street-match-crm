@@ -1,53 +1,117 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+/* Simple line icons (24×24, stroke) in the AgentLocator style. */
+const ICON: Record<string, string> = {
+  today: "M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-5h4v5",
+  leads: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0",
+  inbox: "M4 5h16v11H9l-5 4V5Zm4 5h.01M12 10h.01M16 10h.01",
+  pipeline: "M4 6h16M4 12h11M4 18h6",
+  street: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-8.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
+  values: "M3 20h18M6 17V10m6 7V6m6 11v-4",
+  campaigns: "M5 4v16M5 5h11l-2 4 2 4H5",
+  emails: "M3 6h18v12H3V6Zm0 0 9 7 9-7",
+  reports: "M4 20V10m6 10V4m6 16v-7m4 7H2",
+  ava: "M12 3v2m0 14v2M5 12H3m18 0h-2M7 7l-1.5-1.5M18.5 18.5 17 17M7 17l-1.5 1.5M18.5 5.5 17 7M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z",
+  menu: "M4 7h16M4 12h16M4 17h16",
+  calendar: "M4 6h16v14H4V6Zm0 4h16M8 3v4m8-4v4",
+  out: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10",
+};
+
+export function Icon({ name, className = "h-5 w-5" }: { name: keyof typeof ICON | string; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      <path d={ICON[name] ?? ICON.menu} />
+    </svg>
+  );
+}
+
 const TABS = [
-  { href: "/", label: "Today" },
-  { href: "/inbox", label: "Inbox" },
-  { href: "/contacts", label: "Contacts" },
-  { href: "/pipeline", label: "Pipeline" },
-  { href: "/street-match", label: "Street Match" },
-  { href: "/home-values", label: "Home values" },
-  { href: "/campaigns", label: "Campaigns" },
-  { href: "/emails", label: "Emails" },
-  { href: "/reports", label: "Reports" },
-  { href: "/try", label: "Try Ava" },
+  { href: "/", label: "Today", icon: "today" },
+  { href: "/contacts", label: "Leads", icon: "leads" },
+  { href: "/inbox", label: "Inbox", icon: "inbox" },
+  { href: "/pipeline", label: "Pipeline", icon: "pipeline" },
+  { href: "/street-match", label: "Street Match", icon: "street" },
+  { href: "/home-values", label: "Home values", icon: "values" },
+  { href: "/campaigns", label: "Campaigns", icon: "campaigns" },
+  { href: "/emails", label: "Emails", icon: "emails" },
+  { href: "/reports", label: "Reports", icon: "reports" },
+  { href: "/try", label: "Try Ava", icon: "ava" },
 ];
 
-export function Shell({ active, title, sub, children, wide }: { active: string; title: string; sub?: ReactNode; children: ReactNode; wide?: boolean }) {
-  const width = wide ? "max-w-none" : "max-w-[1280px]";
+/**
+ * AgentLocator-style frame: white top bar with the logo and quick icons, a slim icon rail on the left
+ * that opens out to show labels, and a light grey work area.
+ */
+export function Shell({
+  active,
+  title,
+  sub,
+  children,
+  wide,
+  actions,
+}: {
+  active: string;
+  title?: string;
+  sub?: ReactNode;
+  children: ReactNode;
+  wide?: boolean;
+  /** Toolbar links shown in the top bar next to the logo (e.g. Apply actions, Add new lead). */
+  actions?: ReactNode;
+}) {
+  const width = wide ? "max-w-none" : "max-w-[1440px]";
   return (
-    <div className="min-h-screen lg:flex">
-      <aside className="side bg-navy text-[#e9e4d6] lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col">
-        <div className="flex items-center justify-between gap-3 px-4 pt-4 lg:block lg:px-5 lg:pt-7">
-          <Link href="/" className="block">
-            <span className="block font-serif text-[22px] font-semibold leading-tight text-white">Street Match</span>
-            <span className="block text-[11px] uppercase tracking-[0.14em] text-gold">Leo Falkovsky · CRM</span>
-          </Link>
-          <form action="/api/logout" method="post" className="lg:hidden">
-            <button className="min-h-11 px-2 text-sm text-[#c9cfda] underline underline-offset-2">Sign out</button>
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-40 flex h-[50px] items-center border-b border-line bg-card">
+        <Link href="/contacts" aria-label="Leads" className="flex h-[50px] w-[62px] shrink-0 items-center justify-center bg-acc text-white">
+          <Icon name="menu" className="h-6 w-6" />
+        </Link>
+        <Link href="/" className="ml-3 flex shrink-0 items-baseline gap-1.5 pr-4">
+          <span className="text-[17px] font-semibold tracking-tight text-[#4a5563]">STREET</span>
+          <span className="text-[17px] font-semibold tracking-tight text-acc">MATCH</span>
+          <span className="hidden text-[11px] text-mut sm:inline">· Leo Falkovsky</span>
+        </Link>
+        <div className="hidden min-w-0 flex-1 items-center gap-6 overflow-x-auto pl-4 text-[13px] font-medium uppercase tracking-wide text-acc md:flex">{actions}</div>
+        <nav aria-label="Shortcuts" className="ml-auto flex items-center gap-1 pr-3 text-acc">
+          <Link href="/inbox" className="grid h-10 w-10 place-items-center rounded hover:bg-acc2" aria-label="Inbox"><Icon name="inbox" /></Link>
+          <Link href="/" className="grid h-10 w-10 place-items-center rounded hover:bg-acc2" aria-label="Today's tasks"><Icon name="calendar" /></Link>
+          <Link href="/emails" className="grid h-10 w-10 place-items-center rounded hover:bg-acc2" aria-label="Emails"><Icon name="emails" /></Link>
+          <form action="/api/logout" method="post">
+            <button className="grid h-10 w-10 place-items-center rounded hover:bg-acc2" aria-label="Sign out" title="Sign out"><Icon name="out" /></button>
           </form>
-        </div>
-        <nav aria-label="CRM sections" className="flex gap-1 overflow-x-auto px-3 py-3 lg:mt-5 lg:flex-col lg:overflow-visible lg:py-0">
+        </nav>
+      </header>
+
+      {/* Phones: the sections scroll sideways under the top bar. */}
+      <nav aria-label="CRM sections" className="flex gap-1 overflow-x-auto border-b border-line bg-card px-2 lg:hidden">
+        {TABS.map((t) => (
+          <Link key={t.href} href={t.href} aria-current={active === t.href ? "page" : undefined} className="ptab shrink-0">
+            {t.label}
+          </Link>
+        ))}
+      </nav>
+
+      {/* Desktop: icon rail that widens on hover or keyboard focus to show labels. */}
+      <aside className="group fixed bottom-0 left-0 top-[50px] z-30 hidden w-[62px] overflow-hidden border-r border-line bg-card transition-[width] duration-150 hover:w-52 hover:shadow-xl focus-within:w-52 focus-within:shadow-xl lg:block">
+        <nav aria-label="CRM sections">
           {TABS.map((t) => (
-            <Link key={t.href} href={t.href} aria-current={active === t.href ? "page" : undefined} className="side-link shrink-0">
-              {t.label}
+            <Link key={t.href} href={t.href} aria-current={active === t.href ? "page" : undefined} className="rail-link" title={t.label}>
+              <Icon name={t.icon} />
+              <span className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">{t.label}</span>
             </Link>
           ))}
         </nav>
-        <div className="mt-auto hidden border-t border-white/10 px-5 py-4 text-[13px] text-[#b9c0cc] lg:block">
-          <p>RE/MAX Hallmark Chay Realty, Brokerage</p>
-          <form action="/api/logout" method="post" className="mt-2">
-            <button className="min-h-11 text-[#e9e4d6] underline underline-offset-2 hover:text-gold">Sign out</button>
-          </form>
-        </div>
       </aside>
-      <div className="min-w-0 flex-1">
-        <header className={`mx-auto ${width} px-4 pt-6 sm:px-8 lg:pt-8`}>
-          <h1 className="text-3xl sm:text-[40px]">{title}</h1>
-          {sub ? <div className="mt-1.5 text-mut">{sub}</div> : null}
-        </header>
-        <main className={`mx-auto ${width} px-4 py-6 sm:px-8`}>{children}</main>
+
+      <div className="min-w-0 lg:pl-[62px]">
+        {actions ? <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-line bg-card px-4 py-2 text-[13px] font-medium uppercase tracking-wide text-acc md:hidden">{actions}</div> : null}
+        {title ? (
+          <div className={`mx-auto ${width} px-4 pt-5 sm:px-6`}>
+            <h1 className="text-[22px]">{title}</h1>
+            {sub ? <div className="mt-1 text-[14px] text-mut">{sub}</div> : null}
+          </div>
+        ) : null}
+        <main className={`mx-auto ${width} px-4 py-4 sm:px-6`}>{children}</main>
       </div>
     </div>
   );

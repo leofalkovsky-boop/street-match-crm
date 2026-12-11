@@ -73,8 +73,8 @@ export default async function ReportsPage() {
           [short(closed.reduce((a, d) => a + gci(d), 0)), `GCI closed in ${year}`],
           [String(closed.length), `deals closed in ${year}`],
         ].map(([n, l]) => (
-          <div key={l} className="rounded-2xl bg-soft p-4">
-            <div className="font-serif text-4xl leading-none">{n}</div>
+          <div key={l} className="rounded-md bg-soft p-4">
+            <div className="text-3xl font-semibold leading-none">{n}</div>
             <div className="mt-1 text-sm text-mut">{l}</div>
           </div>
         ))}
@@ -82,7 +82,7 @@ export default async function ReportsPage() {
 
       <div className="grid gap-10 lg:grid-cols-2">
         <section>
-          <h2 className="text-2xl">Where your business comes from</h2>
+          <h2 className="text-lg">Where your business comes from</h2>
           {sources.length ? (
             <div className="mt-3 overflow-x-auto">
               <table className="w-full border-collapse text-[15px]">

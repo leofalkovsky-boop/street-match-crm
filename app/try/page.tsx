@@ -30,15 +30,15 @@ export default async function TryPage() {
   return (
     <Shell active="/try" title={`Try ${s.assistantName}`} sub="Test the assistant the way a lead would meet it.">
       {live ? (
-        <p className="mb-6 rounded-xl bg-[light-dark(#fde8dc,#3a1d0e)] p-4 text-bad">
+        <p className="mb-6 rounded bg-[light-dark(#fde8dc,#3a1d0e)] p-4 text-bad">
           Live sending is ON. Test leads below will really be texted or emailed, so use your own number or email.
         </p>
       ) : (
-        <p className="mb-6 rounded-xl bg-soft p-4">Test mode: nothing is sent to anyone. Replies appear in the Inbox only.</p>
+        <p className="mb-6 rounded bg-soft p-4">Test mode: nothing is sent to anyone. Replies appear in the Inbox only.</p>
       )}
       <div className="grid gap-10 lg:grid-cols-2">
         <section>
-          <h2 className="text-2xl">1. Website chat</h2>
+          <h2 className="text-lg">1. Website chat</h2>
           <p className="mt-2 text-mut">
             Click <b>Chat with us</b> at the bottom right, exactly as a visitor on your website would. Then watch the conversation appear in the Inbox.
           </p>
@@ -47,7 +47,7 @@ export default async function TryPage() {
           </p>
         </section>
         <section>
-          <h2 className="text-2xl">2. A website form lead</h2>
+          <h2 className="text-lg">2. A website form lead</h2>
           <p className="mt-2 text-mut">Pretend someone filled in a form. {s.assistantName} sends the first message, and you can reply as the lead from the conversation page.</p>
           <form action={simulateLead} className="mt-4 grid gap-3">
             <label className="grid gap-1 text-sm font-medium">Name<input name="name" className="field" defaultValue="Test Lead" /></label>

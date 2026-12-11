@@ -30,7 +30,7 @@ export default async function DealPage({ params }: PageProps<"/pipeline/[id]">) 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <DealForm deal={deal} contacts={contacts.sort((a, b) => a.name.localeCompare(b.name))} />
         <aside>
-          <h2 className="text-2xl">Deal tasks</h2>
+          <h2 className="text-lg">Deal tasks</h2>
           <ul className="mt-2">{open.map((t) => <TaskRow key={t.id} task={t} contact={client} />)}</ul>
           {!open.length ? <p className="mb-3 text-mut">No open tasks.</p> : null}
           <NewTaskForm contactId={deal.contactId} dealId={deal.id} />

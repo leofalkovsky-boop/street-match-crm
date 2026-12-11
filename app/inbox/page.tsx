@@ -41,16 +41,16 @@ export default async function Inbox() {
           [rows.filter((r) => r.conv.aiStatus === "active").length, `${settings.assistantName} is handling`, ""],
           [contacts.length, "contacts", ""],
         ].map(([n, l, tone]) => (
-          <div key={String(l)} className="rounded-2xl bg-soft p-4">
-            <div className={`font-serif text-4xl leading-none ${tone}`}>{n}</div>
+          <div key={String(l)} className="rounded-md bg-soft p-4">
+            <div className={`text-3xl font-semibold leading-none ${tone}`}>{n}</div>
             <div className="mt-1 text-sm text-mut">{l}</div>
           </div>
         ))}
       </div>
 
       {rows.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line p-8 text-center">
-          <h2 className="text-2xl">No conversations yet</h2>
+        <div className="rounded-md border border-dashed border-line p-8 text-center">
+          <h2 className="text-lg">No conversations yet</h2>
           <p className="mt-2 text-mut">
             When a lead fills in a form or starts a chat on your websites, {settings.assistantName} replies within a minute and the conversation appears here.{" "}
             <Link href="/try" className="text-acc underline">Try it yourself</Link>.

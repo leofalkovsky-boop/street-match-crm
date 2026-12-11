@@ -75,7 +75,7 @@ export function ConversationActions({
       )}
       {canSimulate && !optedOut ? (
         <form
-          className="grid gap-2 rounded-xl border border-dashed border-line p-3"
+          className="grid gap-2 rounded border border-dashed border-line p-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (leadText.trim()) act({ action: "simulate", text: leadText });

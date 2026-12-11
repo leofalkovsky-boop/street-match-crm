@@ -134,7 +134,7 @@ export function HomesMap({ homes }: { homes: HomePoint[] }) {
   if (!homes.length) return null;
   return (
     <figure className="m-0">
-      <div ref={el} className="h-[420px] w-full overflow-hidden rounded-2xl border border-line" role="img" aria-label={`Map of ${homes.length} enrolled homes`} />
+      <div ref={el} className="h-[420px] w-full overflow-hidden rounded-md border border-line" role="img" aria-label={`Map of ${homes.length} enrolled homes`} />
       <figcaption className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-mut">
         <span><span className="mr-1 inline-block h-3 w-3 rounded-full border-2 border-navy bg-gold align-[-1px]" />Alerts on</span>
         <span><span className="mr-1 inline-block h-3 w-3 rounded-full border-2 border-navy bg-[#9aa0ab] align-[-1px]" />Paused</span>

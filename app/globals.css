@@ -4,20 +4,21 @@
   --font-inter: "Inter Variable";
   --font-spectral: "Spectral";
   color-scheme: light dark;
-  /* Leo's brand: navy #0B1B33 and gold #C9A95C on warm cream. */
+  /* AgentLocator-style workspace: light grey canvas, white cards, blue accents. Brand navy/gold kept for the logo. */
   --navy: #0b1b33;
   --gold: #c9a95c;
-  --bg: light-dark(#f6f4ef, #0a1120);
-  --card: light-dark(#ffffff, #101a2e);
-  --ink: light-dark(#14181f, #ece8dc);
-  --mut: light-dark(#5c5544, #aaa391);
-  --line: light-dark(#e6dfcf, #243049);
-  --soft: light-dark(#efeadf, #16213a);
-  --acc: light-dark(#0b1b33, #e0c27a);
-  --acc2: light-dark(#f3ead3, #1d2a46);
-  --gold-ink: light-dark(#7d5f1c, #e0c27a);
-  --ok: light-dark(#0b7a43, #4fd18f);
-  --bad: light-dark(#b4380a, #fb923c);
+  --blue: #2f86c9;
+  --bg: light-dark(#eef1f5, #0d1420);
+  --card: light-dark(#ffffff, #141d2c);
+  --ink: light-dark(#2b3440, #e6eaf0);
+  --mut: light-dark(#7a8594, #9aa6b6);
+  --line: light-dark(#dde2e8, #263247);
+  --soft: light-dark(#f5f7fa, #18233a);
+  --acc: light-dark(#2f86c9, #6fb3ea);
+  --acc2: light-dark(#e3f0fa, #1a2d46);
+  --gold-ink: light-dark(#2f86c9, #6fb3ea);
+  --ok: light-dark(#2e9e5b, #4fd18f);
+  --bad: light-dark(#d9534f, #fb7d6f);
 }
 
 @theme inline {
@@ -47,9 +48,10 @@ body {
 h1,
 h2,
 h3 {
-  font-family: var(--font-spectral), Georgia, serif;
+  font-family: var(--font-inter), system-ui, sans-serif;
   font-weight: 600;
-  color: light-dark(var(--navy), var(--ink));
+  letter-spacing: -0.005em;
+  color: var(--ink);
   line-height: 1.1;
   text-wrap: balance;
 }
@@ -65,30 +67,104 @@ h3 {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 10px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 4px;
   border: 1px solid var(--line);
   background: var(--card);
+  color: var(--ink);
+  font-size: 14px;
   white-space: nowrap;
   cursor: pointer;
 }
 .btn:hover {
-  border-color: var(--gold);
+  border-color: var(--acc);
+  color: var(--acc);
 }
 .btn-pri {
-  background: var(--gold);
-  border-color: var(--gold);
-  color: var(--navy);
+  background: var(--acc);
+  border-color: var(--acc);
+  color: #fff;
   font-weight: 600;
 }
 .btn-pri:hover {
-  background: #d8bb73;
+  background: #2574b0;
+  color: #fff;
 }
 .card {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
+}
+/* AgentLocator-style panel: small grip, title, muted summary, action on the right */
+.panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 12px 14px;
+}
+.panel-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.panel-h::before {
+  content: "⠿";
+  color: #b3bcc8;
+  font-size: 13px;
+  font-weight: 400;
+}
+.panel-h .sum {
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--mut);
+}
+.ptab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px;
+  font-size: 14px;
+  color: var(--ink);
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ptab[aria-selected="true"],
+.ptab[aria-current="page"] {
+  color: var(--acc);
+  border-bottom-color: var(--acc);
+}
+.rail-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 0 19px;
+  border-bottom: 1px solid var(--line);
+  color: #55606d;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.rail-link:hover {
+  background: var(--acc2);
+  color: var(--acc);
+}
+.rail-link[aria-current="page"] {
+  color: var(--acc);
+  background: var(--acc2);
+  box-shadow: inset 3px 0 0 var(--acc);
+}
+.rail-link svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
 }
 /* Navy side menu */
 .side :focus-visible {
@@ -121,9 +197,12 @@ h3 {
   min-height: 44px;
   padding: 8px 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--card);
   font-size: 16px;
+}
+.field:focus {
+  border-color: var(--acc);
 }
 .pill {
   display: inline-block;

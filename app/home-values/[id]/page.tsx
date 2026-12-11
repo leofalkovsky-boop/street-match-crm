@@ -45,7 +45,7 @@ export default async function HomeValuePage({ params }: PageProps<"/home-values/
     <Shell active="/home-values" title={c.address || c.name} sub={<Link href={`/contacts/${c.id}`} className="text-acc">{c.name}</Link>}>
       <div className="grid gap-10 lg:grid-cols-2">
         <section>
-          <h2 className="text-2xl">Update the numbers</h2>
+          <h2 className="text-lg">Update the numbers</h2>
           <form action={saveHomeValue} className="mt-3 grid gap-3">
             <input type="hidden" name="contactId" value={c.id} />
             <div className="grid gap-3 sm:grid-cols-2">
@@ -74,18 +74,18 @@ export default async function HomeValuePage({ params }: PageProps<"/home-values/
         </section>
 
         <section>
-          <h2 className="text-2xl">What {c.name.split(" ")[0] || "they"} would see</h2>
+          <h2 className="text-lg">What {c.name.split(" ")[0] || "they"} would see</h2>
           {v ? (
             <>
-              <div className="mt-3 overflow-hidden rounded-2xl border border-line">
+              <div className="mt-3 overflow-hidden rounded-md border border-line">
                 <div className="bg-acc px-5 py-4 text-white">
                   <div className="text-sm opacity-85">{s.agentName} · Home report</div>
-                  <div className="mt-1 font-serif text-2xl">{c.address}</div>
+                  <div className="mt-1 text-xl font-semibold">{c.address}</div>
                 </div>
                 <div className="grid gap-4 p-5">
                   <div>
                     <div className="text-sm text-mut">Estimated value</div>
-                    <div className="font-serif text-4xl">{money(v)}</div>
+                    <div className="text-3xl font-semibold">{money(v)}</div>
                     {since != null ? <div className={since >= 0 ? "text-ok" : "text-bad"}>{fmtPct(since)} since you bought{c.purchaseDate ? ` in ${c.purchaseDate.slice(0, 4)}` : ""}</div> : null}
                   </div>
                   <Spark points={h} />

@@ -78,8 +78,8 @@ export default async function TodayPage() {
           [today.length, "due today", ""],
           [newLeads, "new leads this week", ""],
         ].map(([n, l, tone]) => (
-          <div key={String(l)} className="rounded-2xl bg-soft p-4">
-            <div className={`font-serif text-4xl leading-none ${tone}`}>{n}</div>
+          <div key={String(l)} className="rounded-md bg-soft p-4">
+            <div className={`text-3xl font-semibold leading-none ${tone}`}>{n}</div>
             <div className="mt-1 text-sm text-mut">{l}</div>
           </div>
         ))}
@@ -97,7 +97,7 @@ export default async function TodayPage() {
               {section("Done today", doneToday)}
             </>
           ) : (
-            <p className="my-4 rounded-2xl border border-dashed border-line p-6 text-center text-mut">Nothing scheduled. Add a task below, or from any contact.</p>
+            <p className="my-4 rounded-md border border-dashed border-line p-6 text-center text-mut">Nothing scheduled. Add a task below, or from any contact.</p>
           )}
           <div className="mt-5">
             <NewTaskForm contacts={[...contacts].sort((a, b) => a.name.localeCompare(b.name))} />
@@ -107,7 +107,7 @@ export default async function TodayPage() {
         <aside className="grid content-start gap-8">
           {needYou.length ? (
             <section>
-              <h2 className="text-2xl">Waiting for you</h2>
+              <h2 className="text-lg">Waiting for you</h2>
               <ul className="mt-2 divide-y divide-line border-y border-line">
                 {needYou.map(({ conv, contact }) => (
                   <li key={conv.id}>
@@ -123,7 +123,7 @@ export default async function TodayPage() {
 
           {freshMatches.length ? (
             <section>
-              <h2 className="text-2xl">Street Match</h2>
+              <h2 className="text-lg">Street Match</h2>
               <p className="text-sm text-mut">Neighbours of new listings: a great reason to call.</p>
               <ul className="mt-2 divide-y divide-line border-y border-line">
                 {freshMatches.map(({ m, contact, listing }) => (
@@ -141,7 +141,7 @@ export default async function TodayPage() {
 
           {closingSoon.length ? (
             <section>
-              <h2 className="text-2xl">Closing in the next 2 weeks</h2>
+              <h2 className="text-lg">Closing in the next 2 weeks</h2>
               <ul className="mt-2 grid gap-2">
                 {closingSoon.map(({ d, contact }) => (
                   <li key={d.id}>
@@ -155,7 +155,7 @@ export default async function TodayPage() {
 
           {stale.length ? (
             <section>
-              <h2 className="text-2xl">Active, no contact in 2+ weeks</h2>
+              <h2 className="text-lg">Active, no contact in 2+ weeks</h2>
               <ul className="mt-2 grid gap-2">
                 {stale.map((c) => (
                   <li key={c.id} className="flex items-center justify-between gap-3">
@@ -169,7 +169,7 @@ export default async function TodayPage() {
 
           {birthdays.length ? (
             <section>
-              <h2 className="text-2xl">Birthdays &amp; anniversaries</h2>
+              <h2 className="text-lg">Birthdays &amp; anniversaries</h2>
               <ul className="mt-2 grid gap-1.5">
                 {birthdays.map(({ c, what, day, years }) => (
                   <li key={c.id + what}>
