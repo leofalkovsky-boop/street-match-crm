@@ -12,6 +12,7 @@ import { BulkBar, SelectPage } from "./bulk-bar";
 import { ICONS, LeadRow } from "./lead-row";
 import { AutoSelect } from "./auto-select";
 import { leadStats } from "@/lib/lead-stats";
+import { MORTGAGE_FILTERS } from "@/lib/mortgage";
 
 async function loadSamples() {
   "use server";
@@ -35,6 +36,8 @@ const PINS: [string, string][] = [
   ["score=nurture", "Nurture"],
   ["tasks=overdue", "Overdue tasks"],
   ["alerts=on", "Street Match"],
+  ["mortgage=renew-6", "🏦 Renewing in 6 months"],
+  ["mortgage=variable", "Variable rate"],
 ];
 
 export default async function ContactsPage({ searchParams }: PageProps<"/contacts">) {
@@ -43,7 +46,8 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
   const f = filterFromParams(sp);
   const page = Math.max(1, Number(typeof sp.page === "string" ? sp.page : 1) || 1);
   const store = getStore();
-  const [contacts, tasks, saved, campaigns, emails, activities, conversations, messages] = await Promise.all([
+  const [settings, contacts, tasks, saved, campaigns, emails, activities, conversations, messages] = await Promise.all([
+    store.getSettings(),
     store.list("contacts"),
     store.list("tasks"),
     store.list("saved_filters"),
@@ -55,7 +59,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
   ]);
   const today = todayToronto();
   const counts = taskCounts(tasks, today);
-  const matching = applyFilter(contacts, f, counts);
+  const matching = applyFilter(contacts, f, counts, settings.primeRate);
   const sizeParam = Number(typeof sp.size === "string" ? sp.size : PAGE_SIZE);
   const size = [10, 25, 50, 100].includes(sizeParam) ? sizeParam : PAGE_SIZE;
   const pages = Math.max(1, Math.ceil(matching.length / size));
@@ -80,7 +84,7 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
       </Link>
     );
   };
-  const keep = Object.entries({ stage: f.stage, tag: f.tag, source: f.source, leadType: f.leadType, score: f.score, priority: f.priority, tasks: f.tasks, alerts: f.alerts, campaign: f.campaign }).filter(([, v]) => v) as [string, string][];
+  const keep = Object.entries({ stage: f.stage, tag: f.tag, source: f.source, leadType: f.leadType, score: f.score, priority: f.priority, tasks: f.tasks, alerts: f.alerts, campaign: f.campaign, mortgage: f.mortgage, rateMin: f.rateMin, rateMax: f.rateMax, lender: f.lender }).filter(([, v]) => v) as [string, string][];
   const from = shown.length ? (current - 1) * size + 1 : 0;
   const pager =
     pages > 1 ? (
@@ -159,6 +163,10 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
               <Select name="tasks" label="Tasks" value={f.tasks} options={["open", "overdue"]} labels={{ open: "Has open tasks", overdue: "Has overdue tasks" }} />
               <Select name="alerts" label="Street Match" value={f.alerts} options={["on", "off"]} labels={{ on: "Alerts on", off: "Not enrolled" }} />
               <Select name="campaign" label="Drip" value={f.campaign} options={["any", "none", ...campaigns.map((k) => k.id)]} labels={{ any: "On any drip", none: "Not on a drip", ...Object.fromEntries(campaigns.map((k) => [k.id, k.name])) }} />
+              <Select name="mortgage" label="Mortgage" value={f.mortgage} options={Object.keys(MORTGAGE_FILTERS)} labels={MORTGAGE_FILTERS} />
+              <input name="rateMin" defaultValue={f.rateMin} inputMode="decimal" placeholder="Rate from %" aria-label="Rate from (%)" className="field !w-32" />
+              <input name="rateMax" defaultValue={f.rateMax} inputMode="decimal" placeholder="Rate to %" aria-label="Rate to (%)" className="field !w-32" />
+              <input name="lender" defaultValue={f.lender} placeholder="Lender" aria-label="Lender" className="field !w-40" />
               {f.sort ? <input type="hidden" name="sort" value={f.sort} /> : null}
               <button className="btn">Apply filters</button>
               {isFiltered(f) ? <Link href="/contacts" className="btn">Clear</Link> : null}

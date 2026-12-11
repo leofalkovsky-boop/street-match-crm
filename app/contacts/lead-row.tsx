@@ -125,6 +125,11 @@ export function LeadRow({ c, s, now }: { c: Contact; s?: LeadStats; now: Date })
         <StageSelect id={c.id} stage={c.stage} name={c.name} />
         <div className="mt-1.5 text-[13px] text-ink">Status: {c.unsubscribedAt ? "Unsubscribed" : "Open"}</div>
         <div className="text-[13px] text-ink">Lead Type: <span className="font-semibold">{c.leadType ?? "Not set"}</span></div>
+        {c.mortgage?.maturityDate || c.mortgage?.rate !== undefined || c.mortgage?.primeOffset !== undefined ? (
+          <div className="mt-1 text-[12px] text-gold-ink" title="Current mortgage">
+            🏦 {[c.mortgage.lender, c.mortgage.rateType === "fixed" && c.mortgage.rate !== undefined ? `${c.mortgage.rate}% fixed` : c.mortgage.primeOffset !== undefined ? `P${c.mortgage.primeOffset >= 0 ? "+" : "−"}${Math.abs(c.mortgage.primeOffset).toFixed(2)}` : c.mortgage.rate !== undefined ? `${c.mortgage.rate}%` : "", c.mortgage.maturityDate ? `matures ${c.mortgage.maturityDate.slice(0, 7)}` : ""].filter(Boolean).join(" · ")}
+          </div>
+        ) : null}
       </td>
 
       <td className={`${td} text-center text-[13px]`}>

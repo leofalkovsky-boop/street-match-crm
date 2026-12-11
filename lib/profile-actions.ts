@@ -112,3 +112,61 @@ export async function deleteContactFile(form: FormData) {
   await store.remove("contact_files", f.id);
   back(f.contactId);
 }
+
+const pct = (v: string) => {
+  // Accepts "4.29", "4.29%", "-0.9", "prime - 0.90", "P-0.9"
+  const t = v.replace(/%|prime|p\b/gi, "").replace(/\s+/g, "").replace(/−/g, "-");
+  if (!t) return undefined;
+  const n = Number(t);
+  return Number.isFinite(n) && Math.abs(n) < 50 ? Math.round(n * 1000) / 1000 : undefined;
+};
+const day = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
+const oneOf = <T extends string>(v: string, opts: readonly T[]) => (opts.includes(v as T) ? (v as T) : undefined);
+
+/** Saves the contact's current mortgage. Also keeps the older renewal/balance fields (used by Home values) in step. */
+export async function saveMortgage(form: FormData) {
+  const id = str(form, "contactId", 80);
+  if (!id) return;
+  const { estimateBalanceAtMaturity } = await import("@/lib/mortgage");
+  const store = getStore();
+  const s = await store.getSettings();
+  const rateType = oneOf(str(form, "rateType"), ["fixed", "variable", "adjustable", "heloc"] as const);
+  const m: import("@/lib/types").MortgageInfo = {
+    lender: str(form, "lender", 80) || undefined,
+    product: str(form, "product", 80) || undefined,
+    rateType,
+    rate: pct(str(form, "rate", 20)),
+    primeOffset: rateType && rateType !== "fixed" ? pct(str(form, "primeOffset", 20)) : undefined,
+    termYears: num(str(form, "termYears", 10)),
+    startDate: day(str(form, "startDate", 10)),
+    maturityDate: day(str(form, "maturityDate", 10)),
+    balance: num(str(form, "balance", 20)),
+    balanceDate: day(str(form, "balanceDate", 10)),
+    amortizationYears: num(str(form, "amortizationYears", 10)),
+    payment: num(str(form, "payment", 20)),
+    paymentFrequency: oneOf(str(form, "paymentFrequency"), ["monthly", "semi-monthly", "bi-weekly", "accelerated bi-weekly", "weekly", "accelerated weekly"] as const),
+    insurance: oneOf(str(form, "insurance"), ["insured", "insurable", "uninsured"] as const),
+    occupancy: oneOf(str(form, "occupancy"), ["owner-occupied", "rental", "second home"] as const),
+    propertyValue: num(str(form, "propertyValue", 20)),
+    arrangedByLeo: form.get("arrangedByLeo") ? true : undefined,
+    notes: str(form, "notes", 1000) || undefined,
+  };
+  if (m.balance && !m.balanceDate) m.balanceDate = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  const entered = num(str(form, "balanceAtMaturity", 20));
+  m.balanceAtMaturity = entered ?? estimateBalanceAtMaturity(m, s.primeRate);
+  const info = clean(m);
+  await store.update("contacts", id, {
+    mortgage: info ? { ...info, updatedAt: nowIso() } : undefined,
+    mortgageRenewal: m.maturityDate,
+    mortgageBalance: m.balance,
+  });
+  back(id);
+  revalidatePath("/contacts");
+}
+
+/** Lenders' prime rate, used for every variable-rate client's current rate. */
+export async function savePrimeRate(form: FormData) {
+  const p = pct(str(form, "primeRate", 10));
+  await getStore().saveSettings({ primeRate: p });
+  revalidatePath("/contacts", "layout");
+}

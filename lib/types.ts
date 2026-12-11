@@ -89,6 +89,8 @@ export interface Contact {
   propertyViews?: ViewedProperty[];
   /** Last time they were active on Leo's websites. */
   lastActiveAt?: string;
+  /** Their current mortgage (rate, type, maturity, balance…). */
+  mortgage?: MortgageInfo;
 }
 
 export const ALERT_EVENTS = ["new", "sold", "price"] as const;
@@ -240,6 +242,8 @@ export interface Settings {
   agentPhone?: string;
   /** CASL requires a valid mailing address in every commercial email. */
   mailingAddress?: string;
+  /** Lenders' prime rate in %, used to show variable clients' current rate. */
+  primeRate?: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -332,6 +336,41 @@ export interface Activity {
   externalId?: string;
   /** Imported details: direction ("in"/"out"), status ("Delivered", "Opened", "Failed"…), subject, MLS number… */
   meta?: { direction?: "in" | "out"; status?: string; subject?: string; mls?: string; url?: string; views?: number; bot?: boolean };
+}
+
+/** The client's current mortgage, for renewal and refinance follow-up. */
+export interface MortgageInfo {
+  lender?: string;
+  /** e.g. "Conventional", "Manulife One", "HELOC", "Private" */
+  product?: string;
+  rateType?: "fixed" | "variable" | "adjustable" | "heloc";
+  /** Fixed rate, or the current rate if they quote it, in % (e.g. 4.29) */
+  rate?: number;
+  /** Variable: discount below (negative) or premium above prime, in % (e.g. -0.9 for prime − 0.90) */
+  primeOffset?: number;
+  /** Term length in years */
+  termYears?: number;
+  /** YYYY-MM-DD */
+  startDate?: string;
+  /** YYYY-MM-DD, end of the term (renewal date) */
+  maturityDate?: string;
+  /** Balance on a given date */
+  balance?: number;
+  /** YYYY-MM-DD the balance is from */
+  balanceDate?: string;
+  /** Remaining amortization in years, as of balanceDate */
+  amortizationYears?: number;
+  /** Balance expected at maturity (entered, or estimated) */
+  balanceAtMaturity?: number;
+  payment?: number;
+  paymentFrequency?: "monthly" | "semi-monthly" | "bi-weekly" | "accelerated bi-weekly" | "weekly" | "accelerated weekly";
+  insurance?: "insured" | "insurable" | "uninsured";
+  occupancy?: "owner-occupied" | "rental" | "second home";
+  propertyValue?: number;
+  /** Did Leo arrange it? */
+  arrangedByLeo?: boolean;
+  notes?: string;
+  updatedAt?: string;
 }
 
 /** A home the lead looked at on Leo's search site (from AgentLocator). */

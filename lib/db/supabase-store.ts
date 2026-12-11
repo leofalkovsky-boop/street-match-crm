@@ -10,7 +10,7 @@ const LIGHT_CONTACT_COLUMNS = [
   "birthday", "address_type", "value_history", "purchase_price", "purchase_date", "mortgage_balance", "mortgage_renewal", "last_value_update_sent",
   "campaign_id", "campaign_start", "created_at", "last_contacted_at", "sample", "tags", "priority", "lead_type", "city", "price_min", "price_max",
   "timeline", "additional_contacts", "wedding_anniversary", "buyer_info", "seller_info", "custom_fields", "external_id", "home_alerts", "ref_source",
-  "owns_or_rents", "house_to_sell", "home_phone", "work_phone", "last_active_at",
+  "owns_or_rents", "house_to_sell", "home_phone", "work_phone", "last_active_at", "mortgage",
 ].join(",");
 
 const snake = (s: string) => s.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase());

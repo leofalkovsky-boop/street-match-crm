@@ -1,7 +1,9 @@
 import type { Contact, Task } from "@/lib/types";
+import { matchesMortgage, monthsToMaturity } from "@/lib/mortgage";
+import { todayToronto } from "@/lib/dates";
 
 export const PAGE_SIZE = 50;
-export const SORTS = { active: "Most active lately", newest: "Newest first", oldest: "Oldest first", name: "Name A–Z", contacted: "Least recently contacted", priority: "Priority" } as const;
+export const SORTS = { active: "Most active lately", newest: "Newest first", oldest: "Oldest first", name: "Name A–Z", contacted: "Least recently contacted", priority: "Priority", maturity: "Mortgage maturity (soonest)" } as const;
 export type SortKey = keyof typeof SORTS;
 
 export interface ContactFilter {
@@ -15,10 +17,14 @@ export interface ContactFilter {
   tasks?: string; // "open" | "overdue"
   alerts?: string; // "on" | "off" (Street Match alerts)
   campaign?: string; // a campaign id, "any" (on a drip) or "none"
+  mortgage?: string; // see MORTGAGE_FILTERS
+  rateMin?: string; // %
+  rateMax?: string; // %
+  lender?: string;
   sort?: SortKey;
 }
 
-const FILTER_KEYS = ["q", "stage", "source", "tag", "priority", "score", "leadType", "tasks", "alerts", "campaign", "sort"] as const;
+const FILTER_KEYS = ["q", "stage", "source", "tag", "priority", "score", "leadType", "tasks", "alerts", "campaign", "mortgage", "rateMin", "rateMax", "lender", "sort"] as const;
 
 export function filterFromParams(sp: Record<string, string | string[] | undefined> | URLSearchParams): ContactFilter {
   const get = (k: string) => {
@@ -60,10 +66,12 @@ export function taskCounts(tasks: Task[], today: string): Map<string, TaskCounts
   return m;
 }
 
-export function applyFilter(contacts: Contact[], f: ContactFilter, counts: Map<string, TaskCounts>): Contact[] {
+export function applyFilter(contacts: Contact[], f: ContactFilter, counts: Map<string, TaskCounts>, prime?: number): Contact[] {
+  const today = todayToronto();
   const q = f.q?.toLowerCase();
   const out = contacts.filter((c) => {
-    if (q && ![c.name, c.email, c.phone, c.address, c.postal, c.city, c.company, c.source, c.stage, c.leadType, ...(c.tags ?? [])].join(" ").toLowerCase().includes(q)) return false;
+    if (q && ![c.name, c.email, c.phone, c.address, c.postal, c.city, c.company, c.source, c.stage, c.leadType, ...(c.tags ?? []), c.mortgage?.lender, c.mortgage?.product].join(" ").toLowerCase().includes(q)) return false;
+    if (!matchesMortgage(c, f, today, prime)) return false;
     if (f.stage && c.stage !== f.stage) return false;
     if (f.source && c.source !== f.source) return false;
     if (f.tag && !(c.tags ?? []).includes(f.tag)) return false;
@@ -84,6 +92,11 @@ export function applyFilter(contacts: Contact[], f: ContactFilter, counts: Map<s
     contacted: (a, b) => (a.lastContactedAt ?? "").localeCompare(b.lastContactedAt ?? "") || a.name.localeCompare(b.name),
     priority: (a, b) => (a.priority ?? 9) - (b.priority ?? 9) || b.createdAt.localeCompare(a.createdAt),
     // Last time they were on your websites (AgentLocator history), most recent first; never-active last.
+    maturity: (a, b) => {
+      const ma = a.mortgage ? monthsToMaturity(a.mortgage, today) : undefined;
+      const mb = b.mortgage ? monthsToMaturity(b.mortgage, today) : undefined;
+      return (a.mortgage?.maturityDate ?? "9999").localeCompare(b.mortgage?.maturityDate ?? "9999") || (ma ?? 0) - (mb ?? 0);
+    },
     active: (a, b) => (b.lastActiveAt ?? "").localeCompare(a.lastActiveAt ?? "") || (b.propertyViews?.length ?? 0) - (a.propertyViews?.length ?? 0),
   };
   return out.sort(by[f.sort ?? "newest"]);

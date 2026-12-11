@@ -7,7 +7,8 @@ import { getStore } from "@/lib/db";
 import { deleteContact, enrollContacts, stopCampaign } from "@/lib/actions";
 import { daysSince, fmtDay, money, short, todayToronto } from "@/lib/dates";
 import { AiPill, PriorityBadge, ScorePill, Shell, channelName, when } from "@/components/Shell";
-import { addAdditionalContact, deleteContactFile, removeAdditionalContact, saveBuyerInfo, saveSellerInfo, setCustomField, togglePin, uploadContactFile } from "@/lib/profile-actions";
+import { addAdditionalContact, deleteContactFile, removeAdditionalContact, saveBuyerInfo, saveMortgage, savePrimeRate, saveSellerInfo, setCustomField, togglePin, uploadContactFile } from "@/lib/profile-actions";
+import { RATE_TYPES, currentRate, estimateBalanceAtMaturity, monthsToMaturity, primeLabel } from "@/lib/mortgage";
 import { priceRange } from "@/lib/contact-filter";
 import { removeAlert, saveAlert, toggleAlert } from "@/lib/alert-actions";
 import { canEmail } from "@/lib/email/send";
@@ -60,7 +61,8 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
   const store = getStore();
   const contact = await store.get("contacts", id);
   if (!contact) notFound();
-  const [all, tasks, deals, activities, convs, matches, listings, campaigns, files] = await Promise.all([
+  const [settings, all, tasks, deals, activities, convs, matches, listings, campaigns, files] = await Promise.all([
+    store.getSettings(),
     store.list("contacts", undefined, { columns: ["id", "name", "phone", "email", "stage", "createdAt", "sample"] }),
     store.list("tasks", { contactId: id }),
     store.list("deals", { contactId: id }),
@@ -271,6 +273,8 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
               ]}
             />
           </Panel>
+
+          <MortgagePanel contact={contact} prime={settings.primeRate} />
 
           <Panel title="Custom Fields" sum={contact.customFields && Object.keys(contact.customFields).length ? undefined : "None"} open={!!(contact.customFields && Object.keys(contact.customFields).length)}>
             {contact.customFields && Object.keys(contact.customFields).length ? (
@@ -521,6 +525,117 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
         </div>
       </div>
     </Shell>
+  );
+}
+
+function MortgagePanel({ contact, prime }: { contact: Contact; prime?: number }) {
+  const m = contact.mortgage ?? {};
+  const has = Object.keys(m).some((k) => k !== "updatedAt");
+  const today = todayToronto();
+  const months = monthsToMaturity(m, today);
+  const rate = currentRate(m, prime);
+  const est = estimateBalanceAtMaturity(m, prime);
+  const ltv = m.propertyValue && m.balance ? Math.round((m.balance / m.propertyValue) * 100) : undefined;
+  const due =
+    months === undefined ? "" : months < 0 ? "matured" : months === 0 ? "this month" : `in ${months} ${months === 1 ? "month" : "months"}`;
+  const tone = months === undefined ? "" : months < 0 ? "bg-[#fbe4df] text-bad" : months <= 6 ? "bg-gold-soft text-gold-ink" : "bg-soft text-mut";
+  const variable = m.rateType && m.rateType !== "fixed";
+  const sel = (name: string, label: string, value: string | undefined, opts: [string, string][]) => (
+    <label className="grid gap-1 text-sm font-medium">
+      {label}
+      <select name={name} className="field" defaultValue={value ?? ""}>
+        <option value="">—</option>
+        {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    </label>
+  );
+  return (
+    <Panel
+      title="Mortgage"
+      id="mortgage"
+      sum={has ? [m.lender, rate !== undefined ? `${rate}%` : "", m.rateType ? RATE_TYPES[m.rateType].split(" ")[0].toLowerCase() : "", m.maturityDate ? `matures ${fmtDay(m.maturityDate)}` : ""].filter(Boolean).join(" · ") : "Not on file"}
+      open={has}
+    >
+      {has ? (
+        <>
+          <div className="mb-2 flex flex-wrap items-center gap-1.5">
+            {m.rateType ? <span className="pill">{RATE_TYPES[m.rateType]}</span> : null}
+            {m.maturityDate ? <span className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${tone}`}>Matures {fmtDay(m.maturityDate)} · {due}</span> : null}
+            {m.arrangedByLeo ? <span className="rounded-full bg-navy px-2.5 py-0.5 text-[12px] font-semibold text-gold">Arranged by Leo</span> : null}
+          </div>
+          <Rows
+            rows={[
+              ["Lender", m.lender],
+              ["Product", m.product],
+              ["Rate", variable ? [primeLabel(m.primeOffset), rate !== undefined ? `= ${rate}% today${prime !== undefined && m.primeOffset !== undefined ? ` (prime ${prime}%)` : ""}` : ""].filter(Boolean).join(" ") || undefined : m.rate !== undefined ? `${m.rate}%` : undefined],
+              ["Term", m.termYears ? `${m.termYears} years${m.startDate ? ` from ${fmtDay(m.startDate)}` : ""}` : undefined],
+              ["Balance", m.balance ? `${money(m.balance)}${m.balanceDate ? ` as of ${fmtDay(m.balanceDate)}` : ""}` : undefined],
+              ["At maturity", m.balanceAtMaturity ? `${money(m.balanceAtMaturity)}${est !== undefined && m.balanceAtMaturity === est ? " (estimate)" : ""}` : undefined],
+              ["Amortization", m.amortizationYears ? `${m.amortizationYears} years left` : undefined],
+              ["Payment", m.payment ? `${money(m.payment)} ${m.paymentFrequency ?? ""}`.trim() : undefined],
+              ["Insurance", m.insurance],
+              ["Property", [m.occupancy, m.propertyValue ? `worth ${money(m.propertyValue)}` : "", ltv ? `${ltv}% loan-to-value` : ""].filter(Boolean).join(" · ") || undefined],
+              ["Notes", m.notes],
+            ]}
+          />
+        </>
+      ) : (
+        <p className="text-mut">Add their rate, type, maturity and balance to get renewal reminders and search by them.</p>
+      )}
+      <details className="mt-2">
+        <summary className="cursor-pointer text-acc">{has ? "Edit mortgage" : "Add mortgage"}</summary>
+        <form action={saveMortgage} className="mt-3 grid gap-3">
+          <input type="hidden" name="contactId" value={contact.id} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input name="lender" label="Lender" value={m.lender} placeholder="e.g. TD, Manulife Bank, MCAP" />
+            <Input name="product" label="Product" value={m.product} placeholder="e.g. Conventional, Manulife One" />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {sel("rateType", "Rate type", m.rateType, Object.entries(RATE_TYPES))}
+            <Input name="rate" label="Rate % (fixed)" value={m.rate} inputMode="decimal" placeholder="4.29" />
+            <Input name="primeOffset" label="Prime ± % (variable)" value={m.primeOffset} inputMode="decimal" placeholder="-0.90" />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Input name="termYears" label="Term (years)" value={m.termYears} inputMode="decimal" placeholder="5" />
+            <Input name="startDate" label="Start date" value={m.startDate} type="date" />
+            <Input name="maturityDate" label="Maturity date" value={m.maturityDate} type="date" />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Input name="balance" label="Balance $" value={m.balance} inputMode="numeric" />
+            <Input name="balanceDate" label="Balance as of" value={m.balanceDate} type="date" />
+            <Input name="amortizationYears" label="Amortization left (yrs)" value={m.amortizationYears} inputMode="decimal" placeholder="22" />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Input name="payment" label="Payment $" value={m.payment} inputMode="numeric" />
+            {sel("paymentFrequency", "Frequency", m.paymentFrequency, ["monthly", "semi-monthly", "bi-weekly", "accelerated bi-weekly", "weekly", "accelerated weekly"].map((v) => [v, v[0].toUpperCase() + v.slice(1)]))}
+            <Input
+              name="balanceAtMaturity"
+              label="Balance at maturity $"
+              value={m.balanceAtMaturity !== undefined && m.balanceAtMaturity !== est ? m.balanceAtMaturity : undefined}
+              inputMode="numeric"
+              placeholder={est !== undefined ? `Estimate: ${money(est)}` : "Leave blank to estimate"}
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {sel("insurance", "Insurance", m.insurance, [["insured", "Insured (CMHC etc.)"], ["insurable", "Insurable"], ["uninsured", "Uninsured"]])}
+            {sel("occupancy", "Occupancy", m.occupancy, [["owner-occupied", "Owner-occupied"], ["rental", "Rental"], ["second home", "Second home"]])}
+            <Input name="propertyValue" label="Property value $" value={m.propertyValue} inputMode="numeric" />
+          </div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="arrangedByLeo" defaultChecked={!!m.arrangedByLeo} /> I arranged this mortgage</label>
+          <label className="grid gap-1 text-sm font-medium">
+            Notes
+            <textarea name="notes" defaultValue={m.notes ?? ""} className="field min-h-16" placeholder="Penalty type, prepayment privileges, portability…" />
+          </label>
+          <button className="btn btn-pri justify-self-start">Save mortgage</button>
+        </form>
+        <form action={savePrimeRate} className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3 text-[13px]">
+          <label htmlFor="primeRate" className="text-mut">Prime rate used for variable rates</label>
+          <input id="primeRate" name="primeRate" defaultValue={prime ?? ""} placeholder="e.g. 4.95" inputMode="decimal" className="field !min-h-9 !w-24 text-[14px]" />
+          <span className="text-mut">%</span>
+          <button className="btn !min-h-9">Update</button>
+        </form>
+      </details>
+    </Panel>
   );
 }
 
