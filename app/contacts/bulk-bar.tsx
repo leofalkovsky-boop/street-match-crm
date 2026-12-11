@@ -83,7 +83,7 @@ export function BulkBar({ total, query, campaigns, emails, tags }: Props) {
         <button className={`btn ${action === "delete" ? "" : "btn-pri"}`} disabled={pending || !n}>
           {pending ? "Working…" : `Apply to ${n.toLocaleString()}`}
         </button>
-        <span className="mx-1 hidden h-6 w-px bg-line sm:inline-block" />
+        <span className="inline-block mx-1 h-6 w-px bg-line max-sm:hidden" />
         <button type="button" className="btn" disabled={!n} onClick={() => window.open(`/api/contacts/export${idsParam()}`, "_blank")}>
           Export CSV
         </button>

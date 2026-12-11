@@ -76,6 +76,22 @@ const Lead = z.object({
 });
 const Body = z.object({ leads: z.array(Lead).min(1).max(50) });
 
+/** Two AgentLocator records for the same person: keep every home either viewed, with the higher counts. */
+function mergeViews(a: NonNullable<Contact["propertyViews"]>, b: NonNullable<Contact["propertyViews"]>) {
+  const key = (v: { mls?: string; address: string }) => v.mls || v.address.toLowerCase();
+  const m = new Map(a.map((v) => [key(v), v]));
+  for (const v of b) {
+    const o = m.get(key(v));
+    m.set(
+      key(v),
+      o
+        ? { ...o, ...v, views: Math.max(o.views ?? 0, v.views ?? 0) || undefined, photosViewed: Math.max(o.photosViewed ?? 0, v.photosViewed ?? 0) || undefined, lastViewed: [o.lastViewed, v.lastViewed].filter(Boolean).sort().at(-1) }
+        : v,
+    );
+  }
+  return [...m.values()].sort((x, y) => (y.lastViewed ?? "").localeCompare(x.lastViewed ?? "")).slice(0, 3000);
+}
+
 const digits = (p?: string) => (p ?? "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
 const SIX_MONTHS = 183 * 24 * 3600 * 1000;
 const later = (a?: string, b?: string) => (!a ? b : !b ? a : a > b ? a : b);
@@ -131,7 +147,7 @@ export async function POST(req: Request) {
         if (tags.length !== (c.tags ?? []).length) patch.tags = tags;
         const cf = { ...customFields, ...(c.customFields ?? {}) };
         if (Object.keys(cf).length !== Object.keys(c.customFields ?? {}).length) patch.customFields = cf;
-        if (propertyViews.length) patch.propertyViews = propertyViews;
+        if (propertyViews.length) patch.propertyViews = mergeViews(c.propertyViews ?? [], propertyViews);
         const active = later(c.lastActiveAt, h.lastActiveAt);
         if (active !== c.lastActiveAt) patch.lastActiveAt = active;
         const contacted = later(c.lastContactedAt, h.lastContactAt);

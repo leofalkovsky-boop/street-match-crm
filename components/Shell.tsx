@@ -68,9 +68,9 @@ export function Shell({
         </Link>
         <Link href="/" className="ml-3 flex shrink-0 items-baseline gap-1.5 pr-4">
           <span className="font-serif text-[21px] font-semibold tracking-tight text-white">Street <span className="italic text-gold">Match</span></span>
-          <span className="hidden text-[11px] uppercase tracking-[0.16em] text-[#aeb7c7] sm:inline">Leo Falkovsky</span>
+          <span className="inline text-[11px] uppercase tracking-[0.16em] text-[#aeb7c7] max-sm:hidden">Leo Falkovsky</span>
         </Link>
-        <div className="hidden min-w-0 flex-1 items-center gap-6 overflow-x-auto pl-4 text-[12px] font-semibold uppercase tracking-[0.1em] text-[#d9dee8] md:flex [&_a:hover]:text-gold">{actions}</div>
+        <div className="flex min-w-0 flex-1 items-center gap-6 overflow-x-auto pl-4 text-[12px] font-semibold uppercase tracking-[0.1em] text-[#d9dee8] [&_a:hover]:text-gold max-md:hidden">{actions}</div>
         <nav aria-label="Shortcuts" className="ml-auto flex items-center gap-1 pr-3 text-[#d9dee8]">
           <Link href="/inbox" className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/10 hover:text-gold" aria-label="Inbox"><Icon name="inbox" /></Link>
           <Link href="/" className="grid h-10 w-10 place-items-center rounded-full hover:bg-white/10 hover:text-gold" aria-label="Today's tasks"><Icon name="calendar" /></Link>
@@ -91,7 +91,7 @@ export function Shell({
       </nav>
 
       {/* Desktop: icon rail that widens on hover or keyboard focus to show labels. */}
-      <aside className="group fixed bottom-0 left-0 top-[56px] z-30 hidden w-[62px] overflow-hidden bg-navy2 pt-2 transition-[width] duration-150 hover:w-52 hover:shadow-xl focus-within:w-52 focus-within:shadow-xl lg:block">
+      <aside className="block group fixed bottom-0 left-0 top-[56px] z-30 w-[62px] overflow-hidden bg-navy2 pt-2 transition-[width] duration-150 hover:w-52 hover:shadow-xl focus-within:w-52 focus-within:shadow-xl max-lg:hidden">
         <nav aria-label="CRM sections">
           {TABS.map((t) => (
             <Link key={t.href} href={t.href} aria-current={active === t.href ? "page" : undefined} className="rail-link" title={t.label}>

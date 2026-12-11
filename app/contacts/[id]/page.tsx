@@ -147,7 +147,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
         <span className="block text-[12px] italic text-mut">{c.stage}</span>
       </Link>
     ) : (
-      <span className="hidden flex-1 sm:block" />
+      <span className="block flex-1 max-sm:hidden" />
     );
 
   return (
@@ -167,7 +167,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
         <p className="mb-1.5 text-center text-[12px] text-mut">{idx >= 0 ? `${idx + 1} of ${order.length} leads` : ""}</p>
         <div className="flex items-center gap-2">
           {nav(prev, "prev")}
-          <div className="hidden min-w-0 flex-1 gap-2 sm:flex">{card(prev)}{card(contact, true)}{card(next)}</div>
+          <div className="flex min-w-0 flex-1 gap-2 max-sm:hidden">{card(prev)}{card(contact, true)}{card(next)}</div>
           <div className="flex min-w-0 flex-1 sm:hidden">{card(contact, true)}</div>
           {nav(next, "next")}
         </div>
