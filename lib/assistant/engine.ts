@@ -196,13 +196,14 @@ async function respond(conversationId: string, text: string): Promise<Message | 
     await alertLeo(s, `💰 ${contact.name || "A lead"} also needs a mortgage. ${contact.phone ?? contact.email ?? ""} ${process.env.APP_URL ? `${process.env.APP_URL}/inbox/${conv.id}` : ""}`.trim());
   }
 
-  // 4. Without the AI connected, a reply to Leo's own check-in goes straight back to him.
-  if (!process.env.ANTHROPIC_API_KEY && contact.qualification?._outreach) {
+  // 4. A reply to Leo's own check-in, with no working AI, goes straight back to him.
+  const outreachFallback = async () => {
     const first = s.agentName.split(" ")[0];
     const msg = await send(conv, contact, `Thanks for getting back to us! I've passed your message to ${first} and he'll reply personally, shortly.`, "ai", { model: "rule" });
     await handOff(conv, contact, "Replied to your check-in", text.slice(0, 140));
     return msg;
-  }
+  };
+  if (!process.env.ANTHROPIC_API_KEY && contact.qualification?._outreach) return outreachFallback();
 
   // 5. Ask the model (or the demo script).
   const history = (await store.list("messages", { conversationId: conv.id }))
@@ -215,6 +216,7 @@ async function respond(conversationId: string, text: string): Promise<Message | 
     out = process.env.ANTHROPIC_API_KEY ? await claudeTurn(s, contact, conv, history) : demoReply(s, contact, conv, text);
   } catch (err) {
     console.error("[assistant] AI reply failed, using scripted reply:", err);
+    if (contact.qualification?._outreach) return outreachFallback();
     out = demoReply(s, contact, conv, text);
   }
 
