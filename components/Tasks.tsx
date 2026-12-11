@@ -28,10 +28,11 @@ export function TaskRow({ task, contact, showContact = true }: { task: Task; con
       <form action={toggleTask}>
         <input type="hidden" name="id" value={task.id} />
         <button
-          className={`mt-0.5 grid size-8 place-items-center rounded-full border ${task.done ? "border-ok bg-ok text-white" : "border-line"}`}
+          className={`group/done mt-0.5 grid size-8 place-items-center rounded-full border-2 transition-colors ${task.done ? "border-ok bg-ok text-white" : "border-[#b9ad8f] text-transparent hover:border-ok hover:bg-ok/10 hover:text-ok"}`}
           aria-label={task.done ? `Mark "${task.title}" not done` : `Mark "${task.title}" done`}
+          title={task.done ? "Mark not done" : "Mark done"}
         >
-          {task.done ? "✓" : ""}
+          ✓
         </button>
       </form>
       <div>

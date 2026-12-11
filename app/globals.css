@@ -59,6 +59,16 @@ h3 {
   text-wrap: balance;
 }
 
+/* Every button and dropdown shows the pointing hand, so it's obvious it can be clicked. */
+button:not(:disabled),
+[role="button"]:not(:disabled),
+summary,
+select:not(:disabled),
+label:has(> input[type="checkbox"]),
+label:has(> input[type="radio"]) {
+  cursor: pointer;
+}
+
 :focus-visible {
   outline: 3px solid var(--acc);
   outline-offset: 2px;
