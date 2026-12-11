@@ -244,6 +244,8 @@ export interface Settings {
   mailingAddress?: string;
   /** Lenders' prime rate in %, used to show variable clients' current rate. */
   primeRate?: number;
+  /** Today's best rates Leo can offer; drives the Opportunities page. */
+  marketRates?: import("./opportunities").MarketRates;
 }
 
 export const DEFAULT_SETTINGS: Settings = {

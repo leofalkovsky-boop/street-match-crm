@@ -5,6 +5,7 @@ import { addDays, daysSince, fmtDay, money, todayToronto } from "@/lib/dates";
 import { Shell, when } from "@/components/Shell";
 import { NewTaskForm, TaskRow } from "@/components/Tasks";
 import type { Task } from "@/lib/types";
+import { findOpportunities } from "@/lib/opportunities";
 
 export default async function TodayPage() {
   await connection();
@@ -31,6 +32,9 @@ export default async function TodayPage() {
     .sort((a, b) => (b.lastActiveAt ?? "").localeCompare(a.lastActiveAt ?? ""))
     .slice(0, 8);
   const later = open.filter((x) => x.due && x.due > addDays(t, 7)).sort(order);
+  const settings = await store.getSettings();
+  const opps = findOpportunities(contacts, settings, t);
+  const hotOpps = opps.filter((o) => o.kind === "rate-drop" || o.kind === "renew-now");
   const doneToday = tasks.filter((x) => x.done && (x.doneAt ?? "").slice(0, 10) === t);
 
   const needYou = convs.filter((c) => c.aiStatus === "handed_off").map((c) => ({ conv: c, contact: byContact.get(c.contactId) })).filter((x) => x.contact);
@@ -143,6 +147,21 @@ export default async function TodayPage() {
                 ))}
               </ul>
               <Link href="/street-match" className="mt-2 inline-block text-acc">Open Street Match</Link>
+            </section>
+          ) : null}
+
+          {hotOpps.length ? (
+            <section>
+              <h2 className="text-lg">Mortgage opportunities</h2>
+              <ul className="mt-2 divide-y divide-line">
+                {hotOpps.slice(0, 5).map((o) => (
+                  <li key={o.contactId + o.kind} className="py-2">
+                    <Link href={`/contacts/${o.contactId}`} className="font-semibold text-acc">{o.name}</Link>
+                    <span className="block text-sm text-mut">{o.kind === "renew-now" ? `Renews ${o.maturityDate}` : `Paying ${o.rate?.toFixed(2)}% vs ${o.bestRate?.toFixed(2)}% today`}{o.saving ? ` · ≈ $${Math.round(o.saving)}/mo savings` : ""}</span>
+                  </li>
+                ))}
+              </ul>
+              <Link href="/opportunities" className="mt-2 inline-block text-acc">See all {opps.length} opportunities</Link>
             </section>
           ) : null}
 
