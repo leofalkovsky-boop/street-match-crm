@@ -31,7 +31,7 @@ export default async function TodayPage() {
     .sort((a, b) => (b.lastActiveAt ?? "").localeCompare(a.lastActiveAt ?? ""))
     .slice(0, 8);
   const later = open.filter((x) => x.due && x.due > addDays(t, 7)).sort(order);
-  const doneToday = tasks.filter((x) => x.done && x.doneAt === t);
+  const doneToday = tasks.filter((x) => x.done && (x.doneAt ?? "").slice(0, 10) === t);
 
   const needYou = convs.filter((c) => c.aiStatus === "handed_off").map((c) => ({ conv: c, contact: byContact.get(c.contactId) })).filter((x) => x.contact);
   const freshMatches = matches
