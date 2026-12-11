@@ -75,10 +75,14 @@ export function TaskRow({ task, contact, showContact = true }: { task: Task; con
             </a>
           ) : null}
           <a className="btn !min-h-9 text-sm" href={gcal(task, contact)} target="_blank" rel="noopener">Add to Google Calendar</a>
-          <form action={deleteTask}>
-            <input type="hidden" name="id" value={task.id} />
-            <button className="btn !min-h-9 text-sm text-mut">Delete</button>
-          </form>
+          <details className="group/del relative">
+            <summary className="btn !min-h-9 list-none text-sm text-mut [&::-webkit-details-marker]:hidden">Delete</summary>
+            <form action={deleteTask} className="mt-1 flex items-center gap-2 text-sm">
+              <input type="hidden" name="id" value={task.id} />
+              <span className="text-mut">Delete this task?</span>
+              <button className="btn !min-h-9 border-bad text-sm text-bad">Yes, delete</button>
+            </form>
+          </details>
         </div>
       ) : null}
     </li>

@@ -25,6 +25,7 @@ export default async function TodayPage() {
   const today = open.filter((x) => x.due === t).sort(order);
   const week = open.filter((x) => x.due && x.due > t && x.due <= addDays(t, 7)).sort(order);
   const undated = open.filter((x) => !x.due);
+  const later = open.filter((x) => x.due && x.due > addDays(t, 7)).sort(order);
   const doneToday = tasks.filter((x) => x.done && x.doneAt === t);
 
   const needYou = convs.filter((c) => c.aiStatus === "handed_off").map((c) => ({ conv: c, contact: byContact.get(c.contactId) })).filter((x) => x.contact);
@@ -88,11 +89,12 @@ export default async function TodayPage() {
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <section>
           <h2 className="text-3xl">Your day</h2>
-          {overdue.length + today.length + week.length + undated.length ? (
+          {overdue.length + today.length + week.length + undated.length + later.length + doneToday.length ? (
             <>
               {section("Overdue", overdue)}
               {section("Today", today)}
               {section("Next 7 days", week)}
+              {section("Later", later)}
               {section("No date", undated)}
               {section("Done today", doneToday)}
             </>
