@@ -47,6 +47,16 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   const headers = corsHeaders(req);
+  try {
+    return await handlePost(req, headers);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    console.error("[chat] POST failed:", err);
+    return Response.json({ error: "Sorry, the chat hit a problem. Please try again in a minute.", detail }, { status: 500, headers });
+  }
+}
+
+async function handlePost(req: Request, headers: Record<string, string>) {
   const origin = req.headers.get("origin");
   if (!headers["Access-Control-Allow-Origin"] && origin && origin !== new URL(req.url).origin) {
     return Response.json({ error: "Not allowed" }, { status: 403, headers });

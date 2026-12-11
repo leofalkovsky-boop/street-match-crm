@@ -72,7 +72,7 @@
   function showErr(form, t) { var e = form.querySelector(".err"); e.textContent = t || ""; e.hidden = !t; }
   function poll() {
     fetch(base + "/api/chat?sessionId=" + encodeURIComponent(sessionId) + (lastAt ? "&after=" + encodeURIComponent(lastAt) : ""))
-      .then(function (r) { return r.json(); })
+      .then(function (r) { return r.ok ? r.json() : { messages: [] }; })
       .then(function (d) { (d.messages || []).forEach(add); })
       .catch(function () {});
   }
@@ -87,7 +87,14 @@
     btn.disabled = true;
     showErr(form, "");
     return fetch(base + "/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "Something went wrong"); return d; }); })
+      .then(function (r) {
+        return r.text().then(function (t) {
+          var d = {};
+          try { d = t ? JSON.parse(t) : {}; } catch (e) { d = {}; }
+          if (!r.ok) throw new Error(d.error || "Sorry, the chat hit a problem. Please try again in a minute.");
+          return d;
+        });
+      }, function () { throw new Error("Couldn't reach the chat. Check your connection and try again."); })
       .then(function (d) { (d.messages || []).forEach(add); return d; })
       .finally(function () { btn.disabled = false; });
   }
