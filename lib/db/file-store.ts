@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/types";
-import { matches, type CollectionName, type Collections, type Store } from "./store";
+import { matches, type CollectionName, type Collections, type ListOptions, type Store } from "./store";
 
 type Data = { [K in CollectionName]: Collections[K][] } & { settings: Settings };
 
@@ -58,7 +58,7 @@ export class FileStore implements Store {
     return run;
   }
 
-  async list<K extends CollectionName>(col: K, where?: Partial<Collections[K]>) {
+  async list<K extends CollectionName>(col: K, where?: Partial<Collections[K]>, _opts?: ListOptions<K>) {
     const d = await this.load();
     return (d[col] as Collections[K][]).filter((r) => matches(r, where));
   }

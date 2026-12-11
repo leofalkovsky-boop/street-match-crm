@@ -36,7 +36,7 @@ const bump = (t: Touch, at: string) => {
 };
 
 /** Activity date (YYYY-MM-DD) as a sortable time; keeps createdAt when it's the same day. */
-const activityTime = (a: Activity) => (a.createdAt.slice(0, 10) === a.date ? a.createdAt : `${a.date}T12:00:00.000Z`);
+const activityTime = (a: Activity) => a.at ?? (a.createdAt.slice(0, 10) === a.date ? a.createdAt : `${a.date}T12:00:00.000Z`);
 
 export function leadStats(
   activities: Activity[],

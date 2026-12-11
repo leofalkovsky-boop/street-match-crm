@@ -61,7 +61,7 @@ export default async function ContactPage({ params, searchParams }: PageProps<"/
   const contact = await store.get("contacts", id);
   if (!contact) notFound();
   const [all, tasks, deals, activities, convs, matches, listings, campaigns, files] = await Promise.all([
-    store.list("contacts"),
+    store.list("contacts", undefined, { columns: ["id", "name", "phone", "email", "stage", "createdAt", "sample"] }),
     store.list("tasks", { contactId: id }),
     store.list("deals", { contactId: id }),
     store.list("activities", { contactId: id }),

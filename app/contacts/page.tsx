@@ -49,9 +49,9 @@ export default async function ContactsPage({ searchParams }: PageProps<"/contact
     store.list("saved_filters"),
     store.list("campaigns"),
     store.list("email_designs"),
-    store.list("activities"),
+    store.list("activities", undefined, { columns: ["id", "contactId", "kind", "date", "createdAt", "at"] }),
     store.list("conversations"),
-    store.list("messages"),
+    store.list("messages", undefined, { columns: ["id", "conversationId", "direction", "status", "channel", "createdAt"] }),
   ]);
   const today = todayToronto();
   const counts = taskCounts(tasks, today);

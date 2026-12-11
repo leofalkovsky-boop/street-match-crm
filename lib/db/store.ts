@@ -17,8 +17,17 @@ export interface Collections {
 export type CollectionName = keyof Collections;
 
 /** Storage used by the whole app. Two implementations: a local JSON file (dev/tests) and Supabase (production). */
+export interface ListOptions<K extends CollectionName> {
+  columns?: (keyof Collections[K] & string)[];
+  full?: boolean;
+}
+
 export interface Store {
-  list<K extends CollectionName>(col: K, where?: Partial<Collections[K]>): Promise<Collections[K][]>;
+  /**
+   * Rows matching `where`. `columns` (field names) fetches only those fields, which keeps big tables fast.
+   * Contacts come without their heavy `propertyViews` unless `full` is set (or you use get()).
+   */
+  list<K extends CollectionName>(col: K, where?: Partial<Collections[K]>, opts?: ListOptions<K>): Promise<Collections[K][]>;
   get<K extends CollectionName>(col: K, id: string): Promise<Collections[K] | null>;
   insert<K extends CollectionName>(col: K, row: Collections[K]): Promise<Collections[K]>;
   insertMany<K extends CollectionName>(col: K, rows: Collections[K][]): Promise<number>;

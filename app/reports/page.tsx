@@ -25,7 +25,7 @@ export default async function ReportsPage() {
   await connection();
   const store = getStore();
   const [contacts, deals, activities, messages, convs] = await Promise.all([
-    store.list("contacts"), store.list("deals"), store.list("activities"), store.list("messages"), store.list("conversations"),
+    store.list("contacts"), store.list("deals"), store.list("activities", undefined, { columns: ["id", "contactId", "kind", "date", "createdAt"] }), store.list("messages"), store.list("conversations"),
   ]);
   const year = todayToronto().slice(0, 4);
   const active = deals.filter((d) => !["Closed", "Lost"].includes(d.stage));

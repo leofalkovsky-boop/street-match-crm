@@ -6,7 +6,7 @@ import { applyFilter, contactsCsv, filterFromParams, taskCounts } from "@/lib/co
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const store = getStore();
-  const all = await store.list("contacts");
+  const all = await store.list("contacts", undefined, { full: true });
   const ids = url.searchParams.getAll("ids");
   const rows = ids.length
     ? all.filter((c) => ids.includes(c.id))

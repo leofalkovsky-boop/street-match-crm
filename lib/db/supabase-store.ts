@@ -1,7 +1,17 @@
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/types";
-import type { CollectionName, Collections, Store } from "./store";
+import type { CollectionName, Collections, ListOptions, Store } from "./store";
+
+/** Every contact column except the heavy homes-viewed list (shown only on a contact's own page). */
+const LIGHT_CONTACT_COLUMNS = [
+  "id", "owner_id", "name", "email", "phone", "address", "postal", "lat", "lng", "geo_quality", "stage", "source", "source_page", "score",
+  "qualification", "match_radius_mi", "consent_email", "consent_sms", "consent_source", "consent_date", "unsubscribed_at", "notes", "company",
+  "birthday", "address_type", "value_history", "purchase_price", "purchase_date", "mortgage_balance", "mortgage_renewal", "last_value_update_sent",
+  "campaign_id", "campaign_start", "created_at", "last_contacted_at", "sample", "tags", "priority", "lead_type", "city", "price_min", "price_max",
+  "timeline", "additional_contacts", "wedding_anniversary", "buyer_info", "seller_info", "custom_fields", "external_id", "home_alerts", "ref_source",
+  "owns_or_rents", "house_to_sell", "home_phone", "work_phone", "last_active_at",
+].join(",");
 
 const snake = (s: string) => s.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase());
 const camel = (s: string) => s.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
@@ -52,19 +62,36 @@ export class SupabaseStore implements Store {
     this.db = createClient(url, serviceKey, { auth: { persistSession: false } });
   }
 
-  /** Reads every matching row. Supabase returns at most 1,000 rows per request, so this pages through them. */
-  async list<K extends CollectionName>(col: K, where?: Partial<Collections[K]>) {
+  /**
+   * Reads every matching row. Supabase returns at most 1,000 rows per request, so after the first page
+   * the rest are fetched several at a time instead of one after another.
+   */
+  async list<K extends CollectionName>(col: K, where?: Partial<Collections[K]>, opts?: ListOptions<K>) {
     const PAGE = 1000;
-    const out: Collections[K][] = [];
-    for (let from = 0; ; from += PAGE) {
-      let q = this.db.from(col).select("*");
+    const cols = opts?.columns?.length
+      ? opts.columns.map((c) => snake(c)).join(",")
+      : col === "contacts" && !opts?.full
+        ? LIGHT_CONTACT_COLUMNS
+        : "*";
+    const page = (from: number, count = false) => {
+      let q = this.db.from(col).select(cols, count ? { count: "exact" } : undefined);
       for (const [k, v] of Object.entries(where ?? {})) if (v !== undefined) q = q.eq(snake(k), v as never);
-      const { data, error } = await q.order("id").range(from, from + PAGE - 1);
-      if (error) throw new Error(`${col}: ${error.message}`);
-      for (const r of data ?? []) out.push(fromRow<Collections[K]>(r));
-      if (!data || data.length < PAGE) break;
+      return q.order("id").range(from, from + PAGE - 1);
+    };
+    const first = await page(0, true);
+    if (first.error) throw new Error(`${col}: ${first.error.message}`);
+    const rows: Record<string, unknown>[] = [...((first.data ?? []) as unknown as Record<string, unknown>[])];
+    const total = first.count ?? rows.length;
+    const starts: number[] = [];
+    for (let from = PAGE; from < total; from += PAGE) starts.push(from);
+    for (let i = 0; i < starts.length; i += 6) {
+      const res = await Promise.all(starts.slice(i, i + 6).map((f) => page(f)));
+      for (const r of res) {
+        if (r.error) throw new Error(`${col}: ${r.error.message}`);
+        rows.push(...((r.data ?? []) as unknown as Record<string, unknown>[]));
+      }
     }
-    return out;
+    return rows.map((r) => fromRow<Collections[K]>(r));
   }
 
   async get<K extends CollectionName>(col: K, id: string) {

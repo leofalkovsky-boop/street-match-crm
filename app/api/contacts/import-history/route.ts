@@ -101,7 +101,7 @@ export async function POST(req: Request) {
   if (!parsed.success) return Response.json({ error: "Invalid batch: " + parsed.error.issues[0]?.message }, { status: 400 });
   const store = getStore();
   try {
-    const existing = await store.list("contacts");
+    const existing = await store.list("contacts", undefined, { full: true });
     const byExt = new Map<string, Contact>();
     const byKey = new Map<string, Contact>();
     const byName = new Map<string, Contact>();
