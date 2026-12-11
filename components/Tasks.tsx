@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { deleteTask, saveTask, toggleTask } from "@/lib/actions";
 import { fmtDay, todayToronto } from "@/lib/dates";
+import { SafeForm } from "./SafeForm";
 import { TASK_KINDS, type Contact, type Task } from "@/lib/types";
 
 const gcal = (t: Task, c?: Contact) => {
@@ -93,7 +94,7 @@ export function NewTaskForm({ contacts, contactId, dealId }: { contacts?: Contac
   return (
     <details className="rounded border border-line p-3">
       <summary className="cursor-pointer font-semibold">Add a task</summary>
-      <form action={saveTask} className="mt-3 grid gap-3">
+      <SafeForm action={saveTask} className="mt-3 grid gap-3" okText="Task added">
         <label className="grid gap-1 text-sm font-medium">
           What needs doing
           <input name="title" required className="field" placeholder="e.g. Call about the Sample Way showing" />
@@ -131,7 +132,7 @@ export function NewTaskForm({ contacts, contactId, dealId }: { contacts?: Contac
           <textarea name="notes" className="field min-h-16" />
         </label>
         <button className="btn btn-pri justify-self-start">Add task</button>
-      </form>
+      </SafeForm>
     </details>
   );
 }

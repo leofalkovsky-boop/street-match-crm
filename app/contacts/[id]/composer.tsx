@@ -28,6 +28,7 @@ export function Composer({
   const [tab, setTab] = useState<Tab>("note");
   const [text, setText] = useState("");
   const [subject, setSubject] = useState("");
+  const [error, setError] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const tel = phone?.replace(/[^\d+]/g, "");
 
@@ -65,9 +66,14 @@ export function Composer({
       <form
         ref={form}
         action={async (fd) => {
-          await logActivity(fd);
-          setText("");
-          setSubject("");
+          setError(false);
+          try {
+            await logActivity(fd);
+            setText("");
+            setSubject("");
+          } catch {
+            setError(true);
+          }
         }}
         className="grid gap-2 p-3"
       >
@@ -102,6 +108,11 @@ export function Composer({
           placeholder={tab === "call" ? "What did you talk about? (optional)" : "Type here..."}
           className="field min-h-24 resize-y text-[15px]"
         />
+        {error ? (
+          <p className="text-[13px] text-bad">
+            Couldn&apos;t save: this page is out of date after an update. <button type="button" className="underline" onClick={() => location.reload()}>Reload</button> (your text will need retyping).
+          </p>
+        ) : null}
         {cantSend ? (
           <p className="text-[13px] text-bad">{optedOut ? "This lead opted out of messages." : tab === "email" ? "No email address on file." : "No mobile number on file."}</p>
         ) : null}
