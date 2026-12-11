@@ -50,9 +50,8 @@ export async function POST(req: Request) {
   try {
     return await handlePost(req, headers);
   } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
     console.error("[chat] POST failed:", err);
-    return Response.json({ error: "Sorry, the chat hit a problem. Please try again in a minute.", detail }, { status: 500, headers });
+    return Response.json({ error: "Sorry, the chat hit a problem. Please try again in a minute." }, { status: 500, headers });
   }
 }
 

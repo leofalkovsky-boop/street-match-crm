@@ -200,9 +200,14 @@ async function respond(conversationId: string, text: string): Promise<Message | 
     .filter((m) => m.author !== "system" && m.status !== "blocked")
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
-  const out = process.env.ANTHROPIC_API_KEY
-    ? await claudeTurn(s, contact, conv, history)
-    : demoReply(s, contact, conv, text);
+  // If the AI service fails (bad key, outage), fall back to the scripted assistant so the lead still gets a reply.
+  let out: Awaited<ReturnType<typeof claudeTurn>> | ReturnType<typeof demoReply>;
+  try {
+    out = process.env.ANTHROPIC_API_KEY ? await claudeTurn(s, contact, conv, history) : demoReply(s, contact, conv, text);
+  } catch (err) {
+    console.error("[assistant] AI reply failed, using scripted reply:", err);
+    out = demoReply(s, contact, conv, text);
+  }
 
   if (out.profile && Object.keys(out.profile).length) {
     const qualification = { ...contact.qualification, ...out.profile };
