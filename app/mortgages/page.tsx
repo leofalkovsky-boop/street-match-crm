@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { getStore } from "@/lib/db";
-import { fmtDay, money, todayToronto } from "@/lib/dates";
+import { money, todayToronto } from "@/lib/dates";
 import { Shell } from "@/components/Shell";
 import { BOOK_FILTERS, BOOK_SORTS, buildBook, type BookQuery, type BookSort } from "@/lib/mortgage-book";
 
+const fullDate = (ymd: string) => new Date(ymd + "T12:00:00Z").toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
 function months(n?: number) {
@@ -64,7 +65,7 @@ export default async function MortgagesPage({ searchParams }: { searchParams: Pr
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section className="panel">
-          <h2 className="panel-h">Maturities by quarter</h2>
+          <h2 className="panel-h">Upcoming maturities by quarter</h2>
           <div className="grid gap-1.5 p-4">
             {book.quarters.map(([label, n]) => (
               <div key={label} className="grid grid-cols-[5rem_minmax(0,1fr)_2rem] items-center gap-3 text-sm">
@@ -142,7 +143,7 @@ export default async function MortgagesPage({ searchParams }: { searchParams: Pr
                 <td className="px-3 py-2">{r.rateTypeLabel || <span className="text-mut">Add</span>}</td>
                 <td className="px-3 py-2 tabular-nums">{r.rateLabel || <span className="text-mut">Add</span>}</td>
                 <td className="px-3 py-2">
-                  {r.maturityDate ? fmtDay(r.maturityDate) : <span className="text-mut">—</span>}
+                  {r.maturityDate ? fullDate(r.maturityDate) : <span className="text-mut">—</span>}
                   {r.monthsLeft !== undefined && (
                     <div className={`text-xs ${r.monthsLeft < 0 ? "text-mut" : r.monthsLeft <= 6 ? "font-semibold text-gold-ink" : "text-mut"}`}>{months(r.monthsLeft)}</div>
                   )}

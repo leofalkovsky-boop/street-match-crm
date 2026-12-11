@@ -125,7 +125,7 @@ function countBy(rows: BookRow[], key: (r: BookRow) => string | undefined) {
   return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
-/** Maturities in each of the next 8 calendar quarters, starting with this one. */
+/** Upcoming maturities (today or later) in each of the next 8 calendar quarters, starting with this one. */
 export function byQuarter(rows: BookRow[], today: string): [string, number][] {
   const [y, mo] = today.split("-").map(Number);
   const start = y * 4 + Math.floor((mo - 1) / 3);
@@ -134,7 +134,7 @@ export function byQuarter(rows: BookRow[], today: string): [string, number][] {
     const qi = start + i;
     const label = `Q${(qi % 4) + 1} ${Math.floor(qi / 4)}`;
     const n = rows.filter((r) => {
-      if (!r.maturityDate) return false;
+      if (!r.maturityDate || r.maturityDate < today) return false;
       const [ry, rm] = r.maturityDate.split("-").map(Number);
       return ry * 4 + Math.floor((rm - 1) / 3) === qi;
     }).length;
