@@ -37,6 +37,8 @@ const PINS: [string, string][] = [
   ["tasks=overdue", "Overdue tasks"],
   ["alerts=on", "Street Match"],
   ["mortgage=renew-6", "🏦 Renewing in 6 months"],
+  ["mortgage=renew-12", "🏦 Maturing in 12 months"],
+  ["mortgage=fixed", "Fixed rate"],
   ["mortgage=variable", "Variable rate"],
 ];
 
