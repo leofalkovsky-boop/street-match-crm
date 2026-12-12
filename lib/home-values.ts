@@ -40,7 +40,7 @@ export function signals(c: Contact, listings: Listing[], radiusMi: number, now =
   return out;
 }
 
-export function updateEmail(c: Contact, listings: Listing[], radiusMi: number, agent: string, brokerage: string) {
+export function updateEmail(c: Contact, listings: Listing[], radiusMi: number, agent: string, brokerage: string, evaluationLink?: string) {
   const h = history(c);
   const v = currentValue(c);
   const prev = h.length > 1 ? h.at(-2)!.value : undefined;
@@ -58,6 +58,7 @@ export function updateEmail(c: Contact, listings: Listing[], radiusMi: number, a
     near.length ? `\nListed near you right now: ${near.map((x) => `${x.listing.address} at ${money(x.listing.price ?? 0)} (${x.distanceMi.toFixed(1)} mi)`).join("; ")}.` : "",
     "",
     "This is my estimate from recent sales nearby, not an appraisal. Happy to walk you through what's driving it any time.",
+    evaluationLink ? `\nWant a detailed evaluation of your home? It takes 10 seconds:\n${evaluationLink}` : "",
     "",
     agent,
     brokerage,

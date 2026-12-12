@@ -105,7 +105,7 @@ export async function runHomeAlerts(now = new Date()) {
   const { eventsFor, isDue, alertEmailText } = await import("@/lib/home-alerts");
   const { canEmail } = await import("@/lib/email/send");
   const { sendEmail } = await import("@/lib/channels");
-  const { unsubscribeUrl } = await import("@/lib/email/unsubscribe");
+  const { unsubscribeUrl, evaluationUrl } = await import("@/lib/email/unsubscribe");
   let sent = 0;
   for (const c of await store.list("contacts")) {
     if (!c.homeAlerts?.some((a) => a.active) || !canEmail(c)) continue;
@@ -122,7 +122,7 @@ export async function runHomeAlerts(now = new Date()) {
         alerts.push(a);
         continue;
       }
-      const { subject, body } = alertEmailText(c, a, items, s.agentName);
+      const { subject, body } = alertEmailText(c, a, items, s.agentName, evaluationUrl(c.id, items[0].listing.id));
       const footer = `\n\n--\n${s.agentName}, ${s.agentTitle}\n${s.brokerage}${s.mailingAddress ? `\n${s.mailingAddress}` : ""}\n${s.agentEmail}\nStop these alerts: ${unsubscribeUrl(c.id)}`;
       const r = await sendEmail(c.email!, subject, body + footer, s);
       if (r.status === "failed") {

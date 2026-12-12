@@ -9,6 +9,7 @@ import { canEmail } from "@/lib/email/send";
 import { confirmCallTasks, toggleAlert } from "@/lib/alert-actions";
 import { HomesMap } from "./homes-map";
 import { earthUrl, mapsUrl } from "@/lib/maps";
+import { EVAL_TASK_PREFIX } from "@/lib/evaluations";
 
 const money = (n?: number) => (n ? "$" + Math.round(n).toLocaleString("en-CA") : "");
 
@@ -17,6 +18,8 @@ export default async function StreetMatchPage({ searchParams }: PageProps<"/stre
   const sp = await searchParams;
   const store = getStore();
   const [listings, contacts, settings] = await Promise.all([store.list("listings", { status: "active" }), store.list("contacts"), store.getSettings()]);
+  const evalTasks = (await store.list("tasks")).filter((t) => !t.done && t.title.startsWith(EVAL_TASK_PREFIX)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const byId = new Map(contacts.map((c) => [c.id, c]));
   const sorted = listings.sort((a, b) => b.listedAt.localeCompare(a.listedAt));
   const radius = Math.min(10, Math.max(0.5, Number(sp.r) || settings.defaultRadiusMi));
   const selected = sorted.find((l) => l.id === sp.listing) ?? sorted[0];
@@ -35,6 +38,7 @@ export default async function StreetMatchPage({ searchParams }: PageProps<"/stre
 
   return (
     <Shell wide active="/street-match" title="Street Match" sub="Homeowners who hear when homes near theirs list, sell or change price.">
+      <EvaluationRequests rows={evalTasks.map((t) => ({ t, c: t.contactId ? byId.get(t.contactId) : undefined }))} />
       <div className="mb-10 grid gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
         <AlertsPanel stats={stats} />
         <AlertList rows={enrolled} q={typeof sp.q === "string" ? sp.q : ""} page={Number(sp.page) || 1} show={typeof sp.show === "string" ? sp.show : "all"} />
@@ -221,6 +225,30 @@ function AlertList({ rows, q, page, show }: { rows: { c: import("@/lib/types").C
           {p < pages ? <Link className="font-semibold text-[#2f8ad8] hover:underline" href={link({ page: String(p + 1) })}>Show {PER_PAGE} More</Link> : null}
         </nav>
       ) : null}
+    </section>
+  );
+}
+
+/** Homeowners who clicked "Get my free home evaluation" in an alert or value update: hot ones first. */
+function EvaluationRequests({ rows }: { rows: { t: { id: string; notes?: string; createdAt: string }; c?: { id: string; name: string; phone?: string } }[] }) {
+  if (!rows.length) return null;
+  const hot = (n?: string) => !!n?.includes("(hot: call today)");
+  const sorted = [...rows].sort((a, b) => Number(hot(b.t.notes)) - Number(hot(a.t.notes)));
+  return (
+    <section className="mb-8 rounded border border-acc bg-card p-4" aria-labelledby="eval-h">
+      <h2 id="eval-h" className="text-lg">Evaluation requests <span className="text-mut">({rows.length})</span></h2>
+      <p className="text-sm text-mut">They clicked for a free home evaluation. Prepare it and call within 48 hours.</p>
+      <ul className="mt-3 grid gap-2">
+        {sorted.map(({ t, c }) => (
+          <li key={t.id} className="rounded border border-line p-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              {c ? <Link href={`/contacts/${c.id}`} className="font-semibold text-acc">{c.name}</Link> : <b>Unknown contact</b>}
+              <span className="text-xs text-mut">{hot(t.notes) && <b className="mr-2 text-[#b42318]">HOT</b>}{t.createdAt.slice(0, 10)}{c?.phone ? ` · ${c.phone}` : ""}</span>
+            </div>
+            <p className="mt-1 whitespace-pre-line text-sm text-mut">{t.notes}</p>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

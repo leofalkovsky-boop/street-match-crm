@@ -56,7 +56,7 @@ export function isDue(alert: HomeAlert, now = new Date()) {
 }
 
 /** The text of one alert email (the designed-email footer with CASL details is added when sent). */
-export function alertEmailText(c: Pick<Contact, "name">, alert: HomeAlert, items: AlertItem[], agent: string) {
+export function alertEmailText(c: Pick<Contact, "name">, alert: HomeAlert, items: AlertItem[], agent: string, evaluationLink?: string) {
   const first = c.name.split(/\s|&/)[0] || "there";
   const where = alert.area === "street" ? `on your street` : alert.area === "building" ? `in your building` : `within ${alert.radiusKm ?? DEFAULT_ALERT_RADIUS_KM} km of your home`;
   const money = (n?: number) => (n ? `$${n.toLocaleString("en-CA")}` : "price on request");
@@ -69,7 +69,7 @@ export function alertEmailText(c: Pick<Contact, "name">, alert: HomeAlert, items
   );
   return {
     subject: `${items.length} update${items.length === 1 ? "" : "s"} ${where}`,
-    body: `Hi ${first},\n\nHere's what changed ${where} (${alert.address}):\n\n${lines.join("\n")}\n\nCurious what this means for your home's value? Just reply.\n\n${agent}`,
+    body: `Hi ${first},\n\nHere's what changed ${where} (${alert.address}):\n\n${lines.join("\n")}\n\n${evaluationCta(evaluationLink)}\n\n${agent}`,
   };
 }
 
@@ -89,4 +89,11 @@ export function defaultAlertFor(c: Pick<Contact, "address" | "postal" | "lat" | 
     source,
     createdAt: now,
   };
+}
+
+/** The closing ask in alerts and value updates: one click for a free evaluation, or just reply. */
+export function evaluationCta(link?: string) {
+  return link
+    ? `Curious what this means for your home? Get your free home evaluation (takes 10 seconds):\n${link}\n\nOr just reply to this email.`
+    : "Curious what this means for your home's value? Just reply.";
 }

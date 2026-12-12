@@ -6,6 +6,7 @@ import { markValueUpdateSent, saveHomeValue } from "@/lib/actions";
 import { fmtDay, money, todayToronto } from "@/lib/dates";
 import { currentValue, equity, fmtPct, history, listingsNear, pctChange, signals, updateEmail } from "@/lib/home-values";
 import { Shell } from "@/components/Shell";
+import { evaluationUrl } from "@/lib/email/unsubscribe";
 
 function Spark({ points }: { points: { date: string; value: number }[] }) {
   if (points.length < 2) return null;
@@ -32,7 +33,7 @@ export default async function HomeValuePage({ params }: PageProps<"/home-values/
   const h = history(c);
   const since = pctChange(v, c.purchasePrice);
   const near = listingsNear(c, listings, s.defaultRadiusMi).slice(0, 3);
-  const body = v ? updateEmail(c, listings, s.defaultRadiusMi, s.agentName, s.brokerage) : "";
+  const body = v ? updateEmail(c, listings, s.defaultRadiusMi, s.agentName, s.brokerage, evaluationUrl(c.id)) : "";
   const subject = `Your home value update, ${c.name.split(" ")[0] || "there"}`;
   const field = (name: string, label: string, value?: string | number, type = "text") => (
     <label className="grid gap-1 text-sm font-medium">
